@@ -21,18 +21,18 @@ CASE_NUMBER = re.compile(
 )
 NEUTRAL_CITATION = re.compile(r"\b\d{4}:KHC(?:-K|-D)?:\d{2,7}(?:-DB)?\b")
 SURVEY_NUMBER = re.compile(
-    r"(?:\bSy\.?\s*Nos?\.?\s*|\bSurvey\s+Nos?\.?\s*|ಸರ್ವೆ\s*(?:ನಂ\.?|ಸಂಖ್ಯೆ)\s*)"
-    r"\d{1,4}(?:\s*[/\-]\s*[A-Za-z0-9]{1,5})?(?:\s*(?:and|,|&)\s*\d{1,4}(?:\s*[/\-]\s*[A-Za-z0-9]{1,5})?){0,3}",
+    r"(?:\bSy\.?\s*Nos?\.?\s*|\bSurvey\s+Nos?\.?\s*|ಸರ್ವೆ\s*(?:ನಂ\.?|ಸ[ಂ೦]ಖ್ಯೆ)\s*)"
+    r"\d{1,4}(?:\s*[/\-]\s*[A-Za-z0-9೦-೯]{1,5})?(?:\s*(?:and|,|&)\s*\d{1,4}(?:\s*[/\-]\s*[A-Za-z0-9೦-೯]{1,5})?){0,3}",
     re.IGNORECASE,
 )
 SITE_NUMBER = re.compile(
-    r"(?:\bSite\s+Nos?\.?\s*|\bPlot\s+Nos?\.?\s*|ನಿವೇಶನ\s*(?:ನಂ\.?|ಸಂಖ್ಯೆ)\s*)"
-    r"[A-Za-z0-9]{1,6}(?:\s*[/\-]\s*[A-Za-z0-9]{1,6})?",
+    r"(?:\bSite\s+Nos?\.?\s*|\bPlot\s+Nos?\.?\s*|ನಿವೇಶನ\s*(?:ನಂ\.?|ಸ[ಂ೦]ಖ್ಯೆ)\s*)"
+    r"[A-Za-z0-9೦-೯]{1,10}(?:\s*[/\-]\s*[A-Za-z0-9೦-೯]{1,10}){0,4}",
     re.IGNORECASE,
 )
 LAYOUT_NAME = re.compile(
     r"\b(?:"
-    r"Arkavathy\s+Layout|Nadaprabhu\s+Kempegowda\s+Layout|Kempegowda\s+Layout"
+    r"Arkavath[iy]\s+Layout|Nadaprabhu\s+Kempegowda\s+Layout|Kempegowda\s+Layout"
     r"|Sir\s+M\.?\s*Visvesvaraya\s+Layout|Visvesvaraya\s+Layout"
     r"|Banashankari\s+(?:[1-6](?:st|nd|rd|th)|I{1,3}|IV|V|VI)\s+Stage(?:\s+Layout)?"
     r"|H\.?S\.?R\.?\s+Layout|Anjanapura(?:\s+Further\s+Extension)?\s+Layout"

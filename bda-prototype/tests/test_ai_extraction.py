@@ -182,3 +182,20 @@ class ModelEvidenceTests(unittest.TestCase):
             self.assertEqual({"type": "input_text", "text": "PDF page 2"}, label)
             self.assertEqual("input_image", image["type"])
             self.assertFalse(body["store"])
+
+    def test_kannada_proofreading_resends_original_image_and_preserves_corrected_glyphs(self):
+        original = "Section 420 ರದ್ದುಪಡಿಸಿತಲಾಗಿದೆ"
+        corrected = "Section 420 ರದ್ದುಪಡಿಸಲಾಗಿದೆ"
+        image = "data:image/png;base64,ZGVtbw=="
+        with patch.dict("os.environ", {"OPENAI_API_KEY": "synthetic-test-key"}):
+            model = OpenAIModel()
+        with patch.object(model, "response_json", side_effect=[
+            {"pages": [{"page": 5, "text": original}]},
+            {"pages": [{"page": 5, "text": corrected}]},
+        ]) as response:
+            self.assertEqual([{"page": 5, "text": corrected}], model.transcribe({5: image}))
+        _, second_input, schema_name, *_ = response.call_args.args
+        self.assertEqual("court_page_proofreading", schema_name)
+        draft, source = second_input[0]["content"]
+        self.assertEqual({"page": 5, "draft": original}, json.loads(draft["text"]))
+        self.assertEqual(image, source["image_url"])

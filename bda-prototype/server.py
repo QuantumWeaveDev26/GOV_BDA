@@ -1,12 +1,14 @@
 """Loopback-only review prototype. Uploaded PDFs are processed in memory."""
 
 import argparse
+import hashlib
 import json
 import logging
 import re
 import secrets
 import socket
 import sqlite3
+import tempfile
 from contextlib import closing
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -19,7 +21,7 @@ from case_report import render_report
 from deadline_alerts import DeadlineAlerts
 from deadline_calculation import approved_projection, project
 from executive_brief import generate_executive_brief
-from extraction import MAX_BYTES, OrderError, extract_order
+from extraction import MAX_BYTES, OrderError, extract_order, page_texts
 from oversight import dashboard
 from priority_review import review_priority
 from pilot_access import DEFAULT_PILOT_DB, OVERSIGHT_ROLES, PilotAccounts, PilotSessions, cookie_token, has_pilot_accounts, session_cookie
@@ -29,6 +31,8 @@ from register import DIRECTION_TYPES, LEGAL_REVIEW_CHOICES, Register, RegisterEr
 ROOT = Path(__file__).resolve().parent
 REGISTER_PATH = "/api/register"
 RECORD_PATH = re.compile(r"/api/register/([1-9][0-9]{0,17})(/events|/deadline-preview|/case-links|/case-comparison|/priority-review|/advocate-access)?")
+SOURCE_PATH = re.compile(r"/register/([1-9][0-9]{0,17})/source")
+SUPPORT_PATH = re.compile(r"/register/([1-9][0-9]{0,17})/support(?:/([0-9a-f]{64}))?")
 REPORT_PATH = re.compile(r"/register/([1-9][0-9]{0,17})/report")
 ALERT_PATH = "/api/alerts"
 ALERT_ACK_PATH = re.compile(r"/api/alerts/(?:(legal-review)/)?([1-9][0-9]{0,17})/acknowledge")
@@ -47,6 +51,7 @@ STATIC = {
     "/deadline-preview.js": ("web/deadline-preview.js", "text/javascript; charset=utf-8"),
     "/alerts.js": ("web/alerts.js", "text/javascript; charset=utf-8"),
     "/oversight.js": ("web/oversight.js", "text/javascript; charset=utf-8"),
+    "/language.js": ("web/language.js", "text/javascript; charset=utf-8"),
     "/identity.js": ("web/identity.js", "text/javascript; charset=utf-8"),
     "/signin.js": ("web/signin.js", "text/javascript; charset=utf-8"),
     "/sample.pdf": ("fixtures/sample-order.pdf", "application/pdf"),
@@ -54,12 +59,17 @@ STATIC = {
 
 
 class ReviewServer(ThreadingHTTPServer):
-    def __init__(self, address, register, *, pilot=None, model=None):
+    def __init__(self, address, register, *, pilot=None, model=None, source_dir=None):
         self.register = register
         self.alerts = DeadlineAlerts(register)
         self.next_alert_scan = 0
         self.model = model
         self.pilot = pilot
+        if source_dir is not None and pilot is None:
+            raise RegisterError("Order retention requires authenticated pilot mode.")
+        self.source_dir = source_dir
+        if source_dir is not None:
+            source_dir.mkdir(parents=True, exist_ok=True)
         with closing(register.connect()) as db:
             if pilot is None and has_pilot_accounts(db):
                 raise RegisterError("Open this database in authenticated pilot mode.")
@@ -147,6 +157,45 @@ class ReviewHandler(BaseHTTPRequestHandler):
         report_path = REPORT_PATH.fullmatch(self.path)
         path, _, query = self.path.partition("?")
         try:
+            export = re.fullmatch(r"/api/eoffice/([1-9][0-9]{0,17})", self.path)
+            if export:
+                if not self.require_account(reviewer=True):
+                    raise RegisterError("Pilot sign-in required.", status=403)
+                record = self.server.register.get(int(export.group(1)))
+                from datetime import datetime
+                from register import IST
+                from oversight import case_age
+                from executive_brief import contempt_risk
+                today = datetime.now(IST).date()
+                record["case_age_days"] = case_age(record["case_filed_date"], today)[0]
+                record["linked_contempt"] = any(link["kind"] == "contempt" and not link["withdrawn_at"]
+                                                  for link in record["case_links"])
+                decision = record.get("legal_review", {}).get("choice")
+                action = {"comply": "Comply", "extension": "Seek Extension", "appeal": "Appeal"}.get(decision)
+                packet = {"schema": "BDA-staging-v1", "direction": record, "action_type": action,
+                          "archive_entry": self.server.register.court_import(record["document_sha256"]),
+                          "contempt_risk": contempt_risk(record, today), "as_of": today.isoformat(),
+                          "document_reviews": self.server.register.reviews(record["document_sha256"])}
+                self.json(200, packet, (("Content-Disposition", 'attachment; filename="BDA-direction.json"'),))
+                return
+            source_path = SOURCE_PATH.fullmatch(self.path)
+            support_path = SUPPORT_PATH.fullmatch(self.path)
+            if support_path and support_path.group(2):
+                self.require_account(reviewer=True)
+                directory = self.support_directory(int(support_path.group(1)))
+                self.send_retained_pdf(directory, support_path.group(2))
+                return
+            if source_path:
+                account = self.require_account(reviewer=True)
+                record = self.server.register.get(int(source_path.group(1)))
+                source_dir = self.server.source_dir
+                if account is None or source_dir is None:
+                    raise RegisterError("No retained order is available.", status=404)
+                digest = record["document_sha256"]
+                if not re.fullmatch(r"[0-9a-f]{64}", digest):
+                    raise RegisterError("No retained order is available.", status=404)
+                self.send_retained_pdf(source_dir, digest)
+                return
             if report_path:
                 account = self.require_account(reviewer=True)
                 report = render_report(self.server.register, int(report_path.group(1)), account)
@@ -180,7 +229,13 @@ class ReviewHandler(BaseHTTPRequestHandler):
                 return
             if record_path and not record_path.group(2):
                 account = self.require_account(case_access=True)
-                self.json(200, self.server.register.get(int(record_path.group(1)), **self.record_scope(account)))
+                record = self.server.register.get(int(record_path.group(1)), **self.record_scope(account))
+                if self.server.source_dir and account and account["role"] == "reviewer":
+                    record["support_upload_url"] = f'/register/{record["id"]}/support'
+                    digest = record["document_sha256"]
+                    if re.fullmatch(r"[0-9a-f]{64}", digest) and (self.server.source_dir / (digest + ".pdf")).is_file():
+                        record["retained_source_url"] = f'/register/{record["id"]}/source'
+                self.json(200, record)
                 return
             if path == "/api/oversight":
                 account = self.require_account()
@@ -232,9 +287,70 @@ class ReviewHandler(BaseHTTPRequestHandler):
             self.json(403, {"error": "Open this prototype using its local address."})
             return
         try:
-            if self.server.pilot and self.path == "/api/login":
+            support_path = SUPPORT_PATH.fullmatch(self.path)
+            if self.path in {"/api/court/search", "/api/court/download", "/api/court/respondent", "/api/court/official"}:
+                from staging_intake import ARCHIVE, court_orders, download_pdf, order_prefix, valid_key
+                if not self.require_account(reviewer=True):
+                    raise RegisterError("Sign in as a Legal Cell reviewer.", status=403)
+                body = self.read_json()
+                cnr, year = body.get("cnr"), body.get("year")
+                try:
+                    if self.path.endswith("/official"):
+                        from urllib.parse import urlsplit
+                        url = body.get("url")
+                        if not isinstance(url, str) or len(url) > 2048 or urlsplit(url).netloc not in {
+                            "judiciary.karnataka.gov.in", "ecourts.gov.in", "judgments.ecourts.gov.in",
+                            "hcservices.ecourts.gov.in", "karnatakajudiciary.kar.nic.in"
+                        }:
+                            raise RegisterError("Choose a public Karnataka High Court or eCourts PDF link.")
+                        self.respond(200, download_pdf(url), "application/pdf")
+                    elif self.path.endswith("/respondent"):
+                        from staging_intake import bda_orders
+                        self.json(200, {"matches": list(bda_orders(year).values())})
+                    elif self.path.endswith("/search"):
+                        self.json(200, court_orders(cnr, year))
+                    else:
+                        key = body.get("key")
+                        if not valid_key(key, order_prefix(cnr, year)):
+                            raise RegisterError("Invalid archive order.")
+                        data = download_pdf(f"https://{ARCHIVE}/{key}")
+                        if body.get("respondent_search") is True:
+                            from staging_intake import bda_orders
+                            entry = bda_orders(year).get(key)
+                            if not entry:
+                                raise RegisterError("This order is missing from the current respondent index.")
+                            self.server.register.log_import(hashlib.sha256(data).hexdigest(), entry)
+                        self.respond(200, data, "application/pdf")
+                except OSError as exc:
+                    raise RegisterError("Court archive unavailable. Retry or upload a certified copy.", status=502) from exc
+                except ValueError as exc:
+                    raise RegisterError(str(exc)) from exc
+                return
+            if self.path == "/api/limitation":
+                from register import limitation_projection
+                self.require_account(reviewer=True)
+                self.json(200, limitation_projection(self.read_json()))
+                return
+            if self.path == "/api/reviews":
+                account = self.require_account(reviewer=True)
+                if not account:
+                    raise RegisterError("Pilot sign-in required.", status=403)
                 payload = self.read_json()
-                token = self.server.pilot.login(payload.get("username"), payload.get("password"), self.token())
+                digest, candidate = verify_evidence(self.server.evidence_secret, payload)
+                at = self.server.register.save_review(digest, candidate, account["username"], payload)
+                self.json(201, {"reviewed_at": at})
+                return
+            if support_path and support_path.group(2) is None:
+                self.require_account(reviewer=True)
+                directory = self.support_directory(int(support_path.group(1)))
+                data = self.read_body("application/pdf", MAX_BYTES, "Choose a PDF.", "Choose a PDF up to 20 MB.")
+                page_texts(data)
+                digest = hashlib.sha256(data).hexdigest()
+                self.retain_pdf(directory, digest, data)
+                self.json(201, {"reference": f"{self.path}/{digest}"})
+            elif self.server.pilot and self.path == "/api/login":
+                payload = self.read_json()
+                token = self.server.pilot.login(payload.get("username"), payload.get("password"), self.token(), payload.get("code"))
                 self.json(200, {"signed_in": True}, (("Set-Cookie", session_cookie(token)),))
             elif self.server.pilot and self.path == "/api/logout":
                 self.server.pilot.logout(self.token())
@@ -357,16 +473,59 @@ class ReviewHandler(BaseHTTPRequestHandler):
     def extract(self):
         data = self.read_body("application/pdf", MAX_BYTES, "The request must contain a PDF.", "Choose a PDF up to 20 MB.")
         use_ai = self.headers.get("X-BDA-Use-OpenAI") == "yes"
+        ocr_mode = self.headers.get("X-BDA-Local-OCR")
+        local_ocr = ocr_mode in ("yes", "full")
+        if local_ocr and use_ai:
+            raise OrderError("Choose a single OCR provider.")
         if use_ai and self.server.model is None:
             raise RegisterError("OpenAI suggestions are disabled on this server.", status=422)
         raw_scan_page = self.headers.get("X-BDA-Scan-Page")
         if raw_scan_page is not None and not re.fullmatch(r"[1-9][0-9]{0,2}", raw_scan_page):
             raise OrderError("Enter one PDF page number for image transcription.")
-        report = extract_order(data, model=self.server.model if use_ai else None,
+        report = extract_order(data, local_ocr=local_ocr, full_ocr=ocr_mode == "full", model=self.server.model if use_ai else None,
                                scan_page=int(raw_scan_page) if raw_scan_page is not None else None)
+        entry = self.server.register.court_import(report["document_sha256"])
+        if entry:
+            report["archive_entry"] = entry
+            report["structured_order"].update(case_number=entry["case_number"], disposal_date=entry["disposal_date"],
+                                               disposal_date_source="public_archive")
         for candidate in report["candidates"]:
             candidate["evidence_token"] = evidence_token(self.server.evidence_secret, report["document_sha256"], candidate)
+        if self.server.source_dir:
+            self.retain_pdf(self.server.source_dir, report["document_sha256"], data)
+        if self.server.pilot:
+            report["review_history"] = self.server.register.reviews(report["document_sha256"])
         self.json(200, report)
+
+    def support_directory(self, record_id):
+        if self.server.source_dir is None:
+            raise RegisterError("Document retention is disabled.", status=404)
+        self.server.register.get(record_id)
+        return self.server.source_dir / "support" / str(record_id)
+
+    def send_retained_pdf(self, directory, digest):
+        try:
+            data = (directory / (digest + ".pdf")).read_bytes()
+        except FileNotFoundError as exc:
+            raise RegisterError("No retained PDF is available.", status=404) from exc
+        if hashlib.sha256(data).hexdigest() != digest:
+            raise RegisterError("The retained PDF failed its integrity check.", status=503)
+        self.respond(200, data, "application/pdf")
+
+    @staticmethod
+    def retain_pdf(directory, digest, data):
+        pending_path = None
+        try:
+            directory.mkdir(parents=True, exist_ok=True)
+            with tempfile.NamedTemporaryFile(dir=directory, delete=False) as pending:
+                pending_path = Path(pending.name)
+                pending.write(data)
+            pending_path.replace(directory / (digest + ".pdf"))
+        except OSError as exc:
+            raise RegisterError("The PDF could not be retained.", status=503) from exc
+        finally:
+            if pending_path is not None:
+                pending_path.unlink(missing_ok=True)
 
     def add_direction(self, account):
         payload = self.read_json()
@@ -382,6 +541,15 @@ class ReviewHandler(BaseHTTPRequestHandler):
         if account and account["role"] == "panel_advocate":
             raise RegisterError("Panel advocate access is read-only.", status=403)
         payload = self.read_json()
+        reference = payload.get("evidence_reference")
+        if isinstance(reference, str) and reference.strip().startswith("/register/"):
+            match = SUPPORT_PATH.fullmatch(reference.strip())
+            if not account or account["role"] != "reviewer":
+                raise RegisterError("Only a reviewer can link a retained supporting PDF.", status=403)
+            if not match or int(match.group(1)) != record_id or not match.group(2):
+                raise RegisterError("Choose a supporting PDF retained for this direction.")
+            if not (self.support_directory(record_id) / (match.group(2) + ".pdf")).is_file():
+                raise RegisterError("The supporting PDF is unavailable.")
         officer = self.officer_scope(account)
         if officer and payload.get("action") != "progress":
             raise RegisterError("Officers can record progress on assigned directions. A reviewer must approve other actions.", status=403)
@@ -403,6 +571,8 @@ def main():
                         help="Enable optional OpenAI suggestions for approved PDFs. Requires OPENAI_API_KEY.")
     parser.add_argument("--check-openai", action="store_true",
                         help="Check OpenAI with a fixed message before starting the AI-enabled server.")
+    parser.add_argument("--source-dir", type=Path, help="Retain permitted public/sample pilot PDFs by SHA-256.")
+    parser.add_argument("--require-mfa", action="store_true")
     storage = parser.add_mutually_exclusive_group()
     storage.add_argument("--register-db", type=Path, help="SQLite path for a local demo register.")
     storage.add_argument("--pilot-db", type=Path, nargs="?", const=DEFAULT_PILOT_DB, help="Enable local sign-in using a separate SQLite pilot database.")
@@ -410,10 +580,10 @@ def main():
     if args.check_openai and not args.ai_model:
         parser.error("Use --check-openai with --ai-model.")
     try:
-        pilot = PilotSessions(PilotAccounts(args.pilot_db)) if args.pilot_db else None
+        pilot = PilotSessions(PilotAccounts(args.pilot_db), require_mfa=args.require_mfa) if args.pilot_db else None
         register = Register(args.pilot_db or args.register_db or ROOT / "data" / "register.sqlite3")
         model = OpenAIModel(args.ai_model) if args.ai_model else None
-        server = ReviewServer(("127.0.0.1", args.port), register, pilot=pilot, model=model)
+        server = ReviewServer(("127.0.0.1", args.port), register, pilot=pilot, model=model, source_dir=args.source_dir)
     except (RegisterError, ValueError) as exc:
         parser.exit(1, f"{exc}\n")
     try:

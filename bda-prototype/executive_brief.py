@@ -1,10 +1,11 @@
 """Auditable contempt-risk scoring and grounded bilingual executive compliance briefs."""
 
 import json
+import re
 from datetime import date
 
 from ai_extraction import ModelError
-from register import DIRECTION_TYPES, RegisterError
+from register import DIRECTION_TYPES, RegisterError, due_state as compliance_state
 
 
 RISK_LEVELS = {
@@ -37,6 +38,10 @@ DISCLAIMERS = {
 def contempt_risk(row, today):
     """Compute a transparent, auditable contempt-risk score (0–100) from verified register facts."""
     due_state = row.get("due_state")
+    if row.get("status") in {"completed", "superseded"}:
+        due_state = "closed"
+    elif due_state != "closed" and row.get("due_date"):
+        due_state = compliance_state(row["due_date"], row.get("status", "open"), today)
     if due_state == "closed":
         return {"risk_score": 0, "risk_level": "closed", "risk_factors": []}
 
@@ -66,6 +71,9 @@ def contempt_risk(row, today):
         score += 5
         factors.append("Scheduled open direction")
 
+    writ = bool(re.match(r"^\s*(?:W\.?\s*P\.?(?=\W|\d|$)|WRIT\s+PETITION\b)", row.get("case_reference") or "", re.I))
+    if writ and due_state in {"due_soon", "due_today", "overdue"}:
+        factors.insert(0, "Writ petition · " + factors[0])
     if row.get("linked_contempt"):
         score += 35
         factors.append("Active verified link to a contempt petition")
@@ -89,7 +97,9 @@ def contempt_risk(row, today):
         level = "medium"
     else:
         level = "low"
-    return {"risk_score": score, "risk_level": level, "risk_factors": factors}
+    return {"risk_score": score, "risk_level": level, "risk_factors": factors,
+            "writ_petition": writ, "compliance_flag": due_state,
+            "days_remaining": (date.fromisoformat(due_date) - today).days if due_date else None}
 
 
 def _deterministic_brief(summary, language):

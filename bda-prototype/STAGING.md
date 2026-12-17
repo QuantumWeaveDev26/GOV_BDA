@@ -1,0 +1,49 @@
+# BDA PS4 staging runbook
+
+Install Python 3.13 and Node.js with npm on Windows. Run from bda-prototype in this release. Use public or synthetic orders for the rehearsal. The listener is loopback-only. Keep the database and retained PDFs in a separate state directory when comparing builds.
+
+## Launch and test
+
+1. Run start-staging.ps1 -Test, then start-staging.ps1 -Port 8780.
+2. In a second terminal create a reviewer and officer with .staging-venv/Scripts/python.exe pilot_access.py --db data/staging/pilot.sqlite3 add-user USERNAME ROLE. The command prompts for passwords. For each user, run .staging-venv/Scripts/python.exe pilot_access.py --db data/staging/pilot.sqlite3 enroll-mfa USERNAME from the Windows account running the server. Enter the setup key in an authenticator app and confirm its code. Wait for the next code before signing in. The launcher requires MFA. Windows DPAPI protects secrets under the enrolling Windows profile. Restore tests must use the same profile.
+3. Open http://127.0.0.1:8780/signin. As reviewer, open the sample order, verify the source and deadline, and assign it to the officer. Use a synthetic due date within a week.
+4. Run staging_delivery.py --db data/staging/pilot.sqlite3 with the staging interpreter. Repeat to confirm no duplicate captures. The sandbox stores email and SMS messages in staging_messages.
+5. As officer, record progress and acknowledge the alert. As reviewer, attach a sample supporting PDF, save an action with its reference, and reopen the attachment from history. Check the case report. Capture pilot_metrics.py snapshots before and after.
+6. Run staging_intake.py on a batch of approved exported PDFs. Exact hash matches are duplicates within a batch. Same extracted case reference and different hash require Legal Cell review of both orders.
+
+## Local processing and export
+
+The staging launcher uses local Tesseract with English and Kannada models. Choose Read every page as an image to reprocess the entire Kannada report. Open OCR transcripts to check each page and engine confidence against the original. A specific page can be re-read in single-page mode. The default handles sparse pages. The external AI launcher is a separate demo path. The local staging path sends no documents to an LLM. The operator must verify the hosting location, encryption and backup destinations.
+
+Choose multiple PDFs to queue them and review one at a time. Select the source and enter its reference before opening the order. For direct public PDF links, run staging_intake.py --url URL --inbox data/staging/inbox with the staging interpreter. Repeat --url for more documents. The command rejects redirects, non-allowlisted hosts and invalid orders. Select the downloaded PDFs in Review order. The official case-search and authenticated portal workflows still require approved access.
+
+Every saved review in authenticated mode records the account, time, decision and evidence. Reopen the same PDF to view previous decisions. Use the reviewer-only eOffice staging JSON download on a registered direction to export that record and review history for the entire source order. Validate the schema with BDA before transfer. In Review order, open Find a Bengaluru High Court judgment. Use KAHC010044742025 or KAHC010384072025 with judgment year 2025. Select an order to download it directly from the public AWS archive for the Bengaluru bench. The archive may lag the court and the search displays up to 100 entries per CNR and judgment year.
+
+In Record Legal Cell decision, choose the applicable period after checking any special law. The [Limitation Act](https://www.indiacode.nic.in/bitstream/123456789/1565/5/A1963-36.pdf) presets cover Articles 116(a), 117 and 124. The calculator excludes the start day and adds the verified net exclusions once. Supply all consecutive closure dates at expiry for the Section 4 reopening adjustment. The server recomputes the result on confirmation. The recorded legal date is separate from the order compliance date. Other rules and court-specific extensions require manual verification.
+
+## Intake mapping
+
+| Source | Fields to carry into review |
+| --- | --- |
+| Karnataka High Court | Case number, citation, order date, source identifier, PDF and hash. Retrieve the individual order from the docket. |
+| Certified copy | Case number, document reference and Legal Cell-verified receipt date. |
+| eOffice | File/version identifier, document reference and received or diarised date. |
+| BDA case register | Case identifier, wing, officer, related case references and supporting references. |
+
+Live adapters require authorized interfaces and confirmed field mappings. The Kannada switch covers common static labels. Dynamic workflow copy remains in English. For live OCR use the existing OpenAI launcher or the paired evaluator with an authorized key and public inputs. Preserve the existing labelled evidence and compare each language separately.
+
+## Backup and rollback
+
+Stop staging and back up the whole state directory, including the SQLite database and PDF store. Start the candidate build against a copy. To roll back, stop the candidate and start the previous release against the pre-release state. Verify role access, a source PDF, recorded actions and alert history after recovery. Reconcile actions made after the backup before reusing restored state.
+
+## TRL 7 evidence
+
+Obtain a named operational sponsor and approval for the environment, users, data and integrations. Record the release, environment, dates, actual users and observed workflows. Have the Legal Cell independently label unseen bilingual orders and approve deadline and risk criteria. Verify identity and MFA, encryption, India residency, retention, AI handling and live alert delivery. Measure extraction accuracy, verified assignments, alert lead time, overdue items and adoption against the baseline. Retain sponsor corroboration and confirm acceptable evidence with KITS.
+
+## Respondent discovery and structured review
+
+In Review order, open Find a Bengaluru High Court judgment and choose Find disposed cases. The index covers the Bengaluru bench and matches Bangalore Development Authority, Bengaluru Development Authority and BDA on the respondent side of the title. It filters the public eCourts-derived archive for DISPOSED and refreshes cached matches hourly. Orders with other disposal labels, omitted respondents or recent publication dates may be absent. A selected PDF is downloaded on demand. The official search links require interactive verification. Public PDF links without redirects are supported. For session-bound documents use the PDF upload and select its source.
+
+The review JSON contains structured_order and page-sourced evidence. For archive matches the decision date comes from the index. Other PDFs need a recognizable heading and disposition for an inferred date. Proposed actions require review. The registered Legal Cell decision supplies the eOffice action type. OCR paragraphs include bounding boxes in rendered image pixels. Local rules detect numbered clauses, conditional directions, property identifiers and receipt periods. No model training was performed.
+
+The dashboard counts calendar days to a verified compliance date in India time, marks approaching items from seven days out, separates today and overdue, and highlights writ petitions. Expand the risk explanation to view score factors. These are workflow priorities. Legal Cell reviewers determine applicability and legal exposure. The appeal filing date remains separate.

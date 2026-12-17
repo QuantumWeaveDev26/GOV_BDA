@@ -26,9 +26,8 @@ def contains(text, expected):
 
 def candidate_matches(candidate, check):
     method = check.get("method")
-    if method == "ocr":
-        method = "openai_ocr"
-    if not any(source["page"] == check["page"] and (method is None or source["method"] == method)
+    allowed = {"ocr", "openai_ocr"} if method == "ocr" else {method}
+    if not any(source["page"] == check["page"] and (method is None or source["method"] in allowed)
                for source in candidate["sources"]):
         return False
     if not (contains(candidate["direction"], check["direction"])

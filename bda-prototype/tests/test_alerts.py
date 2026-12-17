@@ -16,6 +16,7 @@ from pilot_access import PilotAccounts
 from pilot_metrics import snapshot
 from register import IST, SCHEMA, Register, RegisterError
 from server import ReviewServer
+from staging_delivery import capture
 
 
 TODAY = date(2026, 12, 10)
@@ -45,6 +46,18 @@ class AlertTests(unittest.TestCase):
             action=action, actor="test-reviewer", note="Synthetic review event",
             version=self.register.get(record)["version"], **fields,
         ))
+
+    def test_sandbox_delivery_is_idempotent_and_ignores_replaced_notices(self):
+        record = self.direction("2026-12-12")
+        self.alerts.scan(TODAY)
+        self.event(record, "deadline", verified_due_date="2026-12-14", deadline_basis="Corrected date")
+        self.assertEqual(2, capture(self.register, TODAY)["new_messages"])
+        self.assertEqual(0, capture(Register(self.path), TODAY)["new_messages"])
+        with closing(self.register.connect()) as db:
+            rows = db.execute("SELECT channel, payload FROM staging_messages ORDER BY channel").fetchall()
+        self.assertIn("inbox@bda.invalid", rows[0]["payload"])
+        self.assertIn("officer-one", rows[1]["payload"])
+        self.assertTrue(all("2026-12-14" in row["payload"] for row in rows))
 
     def test_unconfirmed_or_distant_dates_generate_no_notices(self):
         record = self.direction(None)

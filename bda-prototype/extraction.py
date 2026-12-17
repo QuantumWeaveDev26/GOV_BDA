@@ -50,6 +50,7 @@ BDA = re.compile(
     r"ಬೆ[ಂ೦]ಗಳೂರು\s+ಅಭಿವೃ(?:ದ್ಧಿ|ದ್ದಿ)\s+ಪ್ರಾಧಿಕಾರ", re.I
 )
 DIRECTION = re.compile(
+    r"\bdisposed\s+of,?\s+directing\s+(?:the\s+)?respondents?\b|"
     r"\b(?:is|are|be|hereby|accordingly)\s+(?:hereby\s+|accordingly\s+)?directed\b|"
     r"\b(?:we|this court|i)\s+(?:hereby\s+|accordingly\s+)?direct\b|"
     r"\b(?:specific|following)\s+direction\s+to\b|\bappropriate\s+to\s+direct\b|"
@@ -92,7 +93,7 @@ ADOPTION_CLAUSE = re.compile(
     r"\b(?:the|this)\s+(?:present\s+)?(?:writ\s+)?(?:petition|appeal)\s+(?:stands?|is)\s+"
     + INCORPORATION.pattern, re.I,
 )
-CONDITIONAL = re.compile(r"\b(?:if|subject\s+to|provided\s+that|upon)\b|ಒಂದು ವೇಳೆ|ಒದಗಿಸಿದಲ್ಲಿ", re.I)
+CONDITIONAL = re.compile(r"\b(?:if|in\s+the\s+event|subject\s+to|provided\s+that|upon)\b|ಒಂದು ವೇಳೆ|ಒದಗಿಸಿದಲ್ಲಿ", re.I)
 
 NUMBER = (
     r"(?:\d{1,4}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|"
@@ -119,7 +120,7 @@ TRIGGER = re.compile(
     r"(?:receipt|receiving|service|communication|production|filing|submission|presentation|passing|uploading|pronouncement|such\s+\w+)"
     r"(?:(?!\s+(?:by\s+paying|in\s+accordance|and\s+if)\b)[^;,.।]){0,140})", re.I
 )
-KANNADA_TRIGGER = re.compile(r"(?:ಆದೇಶದ\s+ಪ್ರತಿ\s+)?ಸ್ವೀಕರಿಸಿದ\s+ದಿನದಿ[ಂ೦]ದ\s*$")
+KANNADA_TRIGGER = re.compile(r"(?:ಆದೇಶದ\s+ಪ್ರತಿ\s+)?(?:ಸ್ವೀಕರಿಸಿದ|ಸ್ಟೀಕರಿಸಿದ)\s+ದಿನದಿ[ಂ೦]ದ\s*$")
 REFERENTIAL_TRIGGERS = frozenset({"thereafter", "from then", "hereof"})
 FILING_CONDITION = re.compile(
     r"^if\s+(?P<event>(?:such|the|a|an)\s+(?:fresh\s+)?(?:representation|application)\s+"
@@ -249,6 +250,7 @@ def transcribe_pages(data, pages, model, scan_page):
 def boundaries(text):
     """Split prose without breaking familiar case-reference abbreviations."""
     ends = {match.start() for match in PARAGRAPH.finditer(text)}
+    ends.update(m.start() for m in re.finditer(r"(?m)^[ \t]*\(?[ivx]{1,6}\)\s+", text))
     for match in SENTENCE_END.finditer(text):
         punctuation = match.start() + 1
         if not ABBREVIATION.search(text[max(0, punctuation - 12):punctuation]):
@@ -283,6 +285,9 @@ def deadline_mentions(excerpt):
         if trigger and compact(trigger).casefold() in REFERENTIAL_TRIGGERS:
             condition = FILING_CONDITION.fullmatch(excerpt[:start]) if compact(trigger).casefold() != "hereof" else None
             deadline["trigger_context"] = condition.group("event").strip() if condition else None
+        if trigger and "ಸ್ಟೀಕರಿಸಿದ" in trigger:
+            deadline["raw_trigger"] = trigger
+            deadline["trigger"] = trigger.replace("ಸ್ಟೀಕರಿಸಿದ", "ಸ್ವೀಕರಿಸಿದ")
         deadlines.append(deadline)
     return deadlines
 
@@ -321,7 +326,7 @@ def quote_ranges(text, *, final_order_start=None):
     return ranges
 
 
-def rule_evidence(pages):
+def rule_evidence(pages, *, kannada_dispositions=True):
     parts = []
     spans = []
     offset = 0
@@ -354,7 +359,9 @@ def rule_evidence(pages):
                 # An unclosed PDF quotation can extend past the current disposal clause.
                 if not any(first < end and start < last < len(text) for first, last in quoted):
                     adoption_sources = source_segments(text, spans, start, end)
-            is_disposition = bool(headings and not in_quote and QUASHING_DISPOSITION.search(excerpt))
+            is_disposition = not in_quote and bool(
+                (headings and QUASHING_DISPOSITION.search(excerpt)) or (kannada_dispositions and "ರದ್ದುಪಡಿಸಲಾಗಿದೆ" in excerpt)
+            )
             if not is_disposition and not in_quote and HEREBY_QUASHED.search(excerpt):
                 recent = PRESENT_DISPOSITION.finditer(text, max(operative_start, start - 450), start)
                 is_disposition = any(
@@ -473,14 +480,88 @@ def model_candidates(model, pages, baseline):
     return accepted, "completed", warnings
 
 
-def extract_order(data, *, model=None, scan_page=None):
+def local_transcripts(data, numbers):
+    import json
+    import subprocess
+    from pathlib import Path
+
+    script = Path(__file__).with_name("local_ocr.cjs")
+    for start in range(0, len(numbers), 4):
+        with PDFIUM_LOCK, pdfium.PdfDocument(data) as document:
+            images = render_page_images(document, numbers[start:start + 4], 2600, "PNG")
+        try:
+            result = subprocess.run(["node", str(script)], input=json.dumps(images).encode(),
+                                    capture_output=True, check=True, timeout=150)
+            for number, item in json.loads(result.stdout).items():
+                yield int(number), clean_page(item["text"]), item["confidence"], item["blocks"]
+        except (OSError, subprocess.SubprocessError, ValueError) as exc:
+            raise OrderError("Local OCR failed. Check Node.js and run npm ci in the application folder.") from exc
+
+
+def structured_order(metadata, candidates, pages):
+    from deadline_calculation import fixed_date
+
+    disposal = None
+    ending = " ".join(page["text"] for page in pages[-2:])
+    if re.search(r"\b(?:petition|appeal|case)s?\s+(?:is|are|stands?)\s+disposed\b", compact(ending), re.I):
+        header = compact(pages[0]["text"][:500])
+        found = re.search(r"DATED THIS THE (.+?\d{4})\b", header, re.I)
+        if found:
+            try:
+                disposal = fixed_date(re.sub(" DAY OF ", " ", found[1], flags=re.I)).isoformat()
+            except (KeyError, ValueError):
+                pass
+    directions = []
+    for candidate in candidates:
+        if candidate["earlier_order_context"] or (candidate["quoted_context"] and not candidate.get("adoption_sources")):
+            continue
+        text = candidate["direction"]
+        action = None
+        if re.search(r"\b(?:file|prefer|lodge)\s+(?:an?\s+)?(?:writ\s+)?appeal\b", text, re.I):
+            action = "Appeal"
+        elif re.search(r"\b(?:seek|apply for)\s+(?:an?\s+)?extension\b", text, re.I):
+            action = "Seek Extension"
+        elif candidate["bda_mentioned"] or re.search(r"\brespondents?\b", text, re.I):
+            action = "Comply"
+        directions.append({"candidate_id": candidate["id"], "wording": text,
+                           "pages": [source["page"] for source in candidate["sources"]],
+                           "deadlines": candidate["deadlines"], "conditional": candidate["conditional"],
+                           "action_type": action, "requires_review": True})
+    properties = {key: [item["value"] for item in metadata[key]]
+                  for key in ("survey_numbers", "layout_names", "site_numbers")}
+    return {"case_number": metadata["primary_case_reference"], "disposal_date": disposal,
+            "disposal_date_source": "judgment_heading_inferred" if disposal else None,
+            "operative_directions": directions, "property_metadata": properties,
+            "action_status": "proposed_for_review"}
+
+
+def extract_order(data, *, model=None, scan_page=None, local_ocr=False, full_ocr=False):
     if len(data) > MAX_BYTES or not data.startswith(b"%PDF-"):
         raise OrderError("Choose a valid PDF up to 20 MB.")
     pages, warnings = page_texts(data)
     if pages and CASE_HISTORY_HEADER.search(pages[0]["text"][:1500]):
         raise OrderError("This PDF is a case history printout. Upload the individual court order PDF for review.")
     can_transcribe = model is not None and hasattr(model, "transcribe")
-    if scan_page is not None:
+    ocr_review = []
+    if full_ocr and (scan_page is not None or model is not None):
+        raise OrderError("Choose full local OCR or a single image page.")
+    if local_ocr or full_ocr:
+        numbers = [page["page"] for page in pages if full_ocr or len(compact(page["text"])) < MIN_PAGE_TEXT]
+        if scan_page is not None:
+            if not 1 <= scan_page <= len(pages):
+                raise OrderError("Select an existing page for local OCR.")
+            numbers = [scan_page]
+        for number, wording, confidence, blocks in local_transcripts(data, numbers):
+            ocr_review.append({"page": number, "confidence": confidence, "text": wording, "blocks": blocks})
+            if wording:
+                pages[number - 1].update(text=wording, method="ocr")
+            else:
+                warnings.append(f"No OCR text on page {number}. Check the original and any embedded text.")
+        if pages and CASE_HISTORY_HEADER.search(pages[0]["text"][:1500]):
+            raise OrderError("Upload an individual order instead of a case history printout.")
+        if numbers:
+            warnings.append("Local OCR used. Verify all wording and numbers against the original PDF.")
+    elif scan_page is not None:
         if not can_transcribe:
             raise OrderError("Enable OpenAI to transcribe a selected page image.")
         if type(scan_page) is not int or not 1 <= scan_page <= len(pages):
@@ -490,7 +571,7 @@ def extract_order(data, *, model=None, scan_page=None):
     unreadable = [page["page"] for page in pages if len(compact(page["text"])) < MIN_PAGE_TEXT]
     if unreadable:
         warnings.append(f"Little or no readable text on pages {', '.join(map(str, unreadable))}. Review these pages in the original PDF.")
-    candidates, adoption_sources = rule_evidence(pages)
+    candidates, adoption_sources = rule_evidence(pages, kannada_dispositions=model is None)
     ai_status = "disabled"
     if model:
         suggestions, ai_status, ai_warnings = model_candidates(model, pages, candidates)
@@ -513,10 +594,12 @@ def extract_order(data, *, model=None, scan_page=None):
         "schema_version": 1,
         "document_sha256": hashlib.sha256(data).hexdigest(),
         "page_count": len(pages),
-        "ocr_pages": [],
+        "ocr_review": ocr_review,
+        "ocr_pages": [page["page"] for page in pages if page["method"] == "ocr"],
         "openai_transcribed_pages": [page["page"] for page in pages if page["method"] == "openai_ocr"],
         "warnings": warnings,
         "ai_extraction": {"status": ai_status, "model": model.name if model else None},
         "case_metadata": case_metadata,
+        "structured_order": structured_order(case_metadata, candidates, pages),
         "candidates": candidates,
     }

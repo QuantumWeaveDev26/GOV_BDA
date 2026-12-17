@@ -84,21 +84,24 @@ class DeadlineAlerts:
         today = today or datetime.now(IST).date()
         self.scan(today)
         with closing(self.register.connect()) as db:
-            params = self.visibility(account, today)
-            rows = db.execute(f"""
-                SELECT a.id, a.direction_id, a.phase, a.audience, a.recipient, a.due_date, a.created_at,
-                    a.acknowledged_at, a.acknowledged_by, d.case_reference, d.wing, d.officer
-                FROM deadline_alerts a JOIN directions d ON d.id = a.direction_id
-                WHERE {VISIBLE}
+            return self.current_notices(db, account, today)
+
+    def current_notices(self, db, account, today):
+        params = self.visibility(account, today)
+        rows = db.execute(f"""
+            SELECT a.id, a.direction_id, a.phase, a.audience, a.recipient, a.due_date, a.created_at,
+                a.acknowledged_at, a.acknowledged_by, d.case_reference, d.wing, d.officer
+            FROM deadline_alerts a JOIN directions d ON d.id = a.direction_id
+            WHERE {VISIBLE}
+        """, params).fetchall()
+        if not account or account["role"] == "reviewer":
+            rows += db.execute(f"""
+                SELECT a.id, a.direction_id, a.phase, 'reviewer' AS audience, NULL AS recipient,
+                    a.due_date, a.created_at, a.acknowledged_at, a.acknowledged_by,
+                    d.case_reference, d.wing, d.officer, 'legal_review' AS kind
+                FROM {LEGAL_ALERT_SOURCE}
+                WHERE {CURRENT_PHASE}
             """, params).fetchall()
-            if not account or account["role"] == "reviewer":
-                rows += db.execute(f"""
-                    SELECT a.id, a.direction_id, a.phase, 'reviewer' AS audience, NULL AS recipient,
-                        a.due_date, a.created_at, a.acknowledged_at, a.acknowledged_by,
-                        d.case_reference, d.wing, d.officer, 'legal_review' AS kind
-                    FROM {LEGAL_ALERT_SOURCE}
-                    WHERE {CURRENT_PHASE}
-                """, params).fetchall()
         ordered = sorted(rows, key=lambda row: (row["acknowledged_at"] is not None, row["due_date"], -row["id"]))
         return [dict(row) for row in ordered]
 

@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Court order review</title>
   <link rel="stylesheet" href="/styles.css">
+  <script src="/language.js" defer></script>
   <script src="/identity.js" defer></script>
   <script src="/deadline-preview.js" defer></script>
   <script src="/review.js" defer></script>
@@ -29,10 +30,44 @@
     </section>
     <p id="identity-status" role="status"></p>
 
+    <details class="panel" id="court-lookup" hidden>
+      <summary>Find a Bengaluru High Court judgment</summary>
+      <form id="respondent-form" class="actions">
+        <label>Bangalore Development Authority / BDA as respondent · Bengaluru
+          <input id="respondent-year" type="number" min="1950" max="2099" value="2025" required>
+        </label>
+        <button>Find disposed cases</button>
+      </form>
+      <p id="respondent-status" role="status"></p>
+      <div id="respondent-results" hidden>
+        <label>Public archive matches <select id="respondent-select"></select></label>
+        <button id="open-match">Review selected order</button>
+      </div>
+      <p>Matches use the respondent side of the published title. Additional respondents may be omitted.</p>
+      <p><a href="https://judiciary.karnataka.gov.in/rep_judgment.php" target="_blank" rel="noopener">Karnataka High Court</a> · <a href="https://judgments.ecourts.gov.in/pdfsearch/" target="_blank" rel="noopener">eCourts</a></p>
+      <form id="official-form" class="actions">
+        <label>Public court PDF link <input type="url" id="official-url" required></label>
+        <button>Import PDF</button>
+      </form>
+      <p id="official-status" role="status"></p>
+      <p>Search the public archive by CNR and judgment year.</p>
+      <form id="court-form" class="actions">
+        <label>CNR <input id="court-cnr" required maxlength="20" placeholder="KAHC010044742025"></label>
+        <label>Judgment year <input id="court-year" required pattern="[0-9]{4}" maxlength="4" inputmode="numeric"></label>
+        <button>Find orders</button>
+      </form>
+      <p id="court-status" role="status"></p>
+      <div id="court-results" class="actions"></div>
+    </details>
     <section class="upload panel" aria-labelledby="upload-title">
       <div>
         <h2 id="upload-title">Open an order</h2>
         <p>Use a public or approved anonymized PDF, up to 20 MB and 100 pages.</p>
+        <label><input id="local-ocr" type="checkbox" checked> Local English and Kannada OCR for scanned pages</label>
+        <label><input id="full-ocr" type="checkbox"> Read every page as an image, including pages with embedded text</label>
+        <label>Read a specific page as an image <input id="local-page" type="number" min="1" max="100"></label>
+        <label>Source <select id="intake-source"><option value="upload">PDF upload</option><option value="certified">Certified copy</option><option value="court">High Court export</option><option value="ecourts">eCourts export</option><option value="eoffice">eOffice export</option></select></label>
+        <label>Receipt or source reference <input id="intake-ref" maxlength="200"></label>
         <div id="openai-option" class="openai-option" hidden>
           <label><input id="use-openai" type="checkbox" aria-describedby="openai-description"> Use OpenAI for this order</label>
           <p id="openai-description">Sends extracted text and selected PDF page images to OpenAI. Use public or synthetic orders.</p>
@@ -45,10 +80,12 @@
       </div>
       <div class="actions">
         <button id="choose" class="primary" type="button">Choose PDF</button>
-        <input id="upload" type="file" accept="application/pdf,.pdf" hidden>
+        <input id="upload" multiple type="file" accept="application/pdf,.pdf" hidden>
         <button id="sample" type="button">Try sample order</button>
       </div>
     </section>
+    <details id="previous" hidden><summary>Previous reviews for this PDF</summary><ol id="previous-list"></ol></details>
+    <div id="batch" class="actions"></div>
     <p id="status" class="status" role="status" aria-live="polite"></p>
     <div id="error" class="notice error" role="alert" hidden></div>
 
@@ -60,6 +97,11 @@
         </div>
         <button id="export" type="button">Export review JSON</button>
       </header>
+      <details id="ocr-panel" hidden>
+        <summary id="ocr-summary"></summary>
+        <p>Engine confidence is a reading aid. Verify names, numbers and dates on the PDF.</p>
+        <div id="ocr-pages"></div>
+      </details>
       <ul id="warnings" class="notice" aria-label="Extraction notes" hidden></ul>
       <section id="case-metadata" class="panel metadata-bar" aria-labelledby="metadata-title" hidden>
         <div class="metadata-head">

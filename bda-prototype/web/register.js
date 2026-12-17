@@ -56,13 +56,17 @@ async function request(path, body) {
   return payload;
 }
 
+function needsDecision(item) {
+  return Boolean(Object.keys(legalReviewChoices).length) && (!item.legal_review || item.legal_review.choice === 'pending');
+}
+
 function listed() {
   const filter = byId('filter').value;
   if (filter === 'all') return directions;
   if (filter === 'upcoming') return directions.filter(item => ['overdue', 'due_today', 'due_soon'].includes(item.due_state));
   if (filter === 'legal-pending') return directions
-    .filter(item => item.legal_review?.choice === 'pending' && item.due_state !== 'closed')
-    .sort((a, b) => (a.legal_review.review_by ?? '9999-12-31').localeCompare(b.legal_review.review_by ?? '9999-12-31'));
+    .filter(item => needsDecision(item) && item.due_state !== 'closed')
+    .sort((a, b) => (a.legal_review?.review_by ?? '9999-12-31').localeCompare(b.legal_review?.review_by ?? '9999-12-31'));
   return directions.filter(item => item.due_state === filter);
 }
 
@@ -76,8 +80,8 @@ function renderList() {
     if (item.id === selected?.id) link.setAttribute('aria-current', 'true');
     const excerpt = item.direction.length > 145 ? `${item.direction.slice(0, 145)}…` : item.direction;
     caseCell.append(link, element('span', excerpt, 'table-detail'));
-    if (item.legal_review?.choice === 'pending' && item.due_state !== 'closed') {
-      const review = item.legal_review;
+    if (needsDecision(item) && item.due_state !== 'closed') {
+      const review = item.legal_review ?? {due_state: 'unconfirmed'};
       const summary = review.review_by ? `Legal decision pending · ${review.review_by}` : 'Legal decision pending · date unconfirmed';
       caseCell.append(element('span', summary, `table-detail timing-${review.due_state}`));
     }
@@ -115,7 +119,17 @@ function renderHistory(events) {
     item.append(element('strong', actions[event.action] ?? event.action));
     item.append(element('p', `${event.actor} · ${auditFormat.format(new Date(event.occurred_at))} IST`, 'muted'));
     if (event.note) item.append(element('p', event.note));
-    if (event.evidence_reference) item.append(element('p', `Reference: ${event.evidence_reference}`, 'muted'));
+    if (event.evidence_reference) {
+      if (selected?.support_upload_url && event.evidence_reference.startsWith(selected.support_upload_url + '/')) {
+        const link = element('a', 'Open supporting PDF');
+        link.href = event.evidence_reference;
+        link.target = '_blank';
+        link.rel = 'noopener';
+        item.append(link);
+      } else {
+        item.append(element('p', `Reference: ${event.evidence_reference}`, 'muted'));
+      }
+    }
     if (event.action !== 'registered') {
       for (const [key, change] of Object.entries(event.changes)) {
         const format = value => key === 'status' ? states[value] :
@@ -245,6 +259,8 @@ function renderAdvocateAccess(grants) {
 function renderDetail(record) {
   selected = record;
   const advocate = account?.role === 'panel_advocate';
+  byId('eoffice').hidden = account?.role !== 'reviewer';
+  byId('eoffice').href = '/api/eoffice/' + record.id;
   const caseReport = byId('case-report');
   caseReport.hidden = Boolean(account && account.role !== 'reviewer');
   caseReport.href = `/register/${record.id}/report`;
@@ -275,10 +291,18 @@ function renderDetail(record) {
     const block = element('div', '', 'source');
     const method = {ocr:' · OCR', openai_ocr:' · OpenAI transcription'}[source.method] ?? '';
     const label = `${source.context ? 'Possible adoption wording · ' : ''}Page ${source.page}${method}`;
-    block.append(element('strong', label), element('blockquote', source.excerpt));
+    const heading = record.retained_source_url ? element('a', label, 'source-link') : element('strong', label);
+    if (record.retained_source_url) {
+      heading.href = record.retained_source_url + '#page=' + source.page;
+      heading.target = '_blank';
+      heading.rel = 'noopener';
+    }
+    block.append(heading, element('blockquote', source.excerpt));
     return block;
   }));
   form.reset();
+  byId('support-upload').hidden = !record.support_upload_url;
+  byId('support-status').textContent = '';
   byId('action-status').textContent = '';
   const officer = account?.role === 'officer';
   byId('record-actions').hidden = advocate;
@@ -305,6 +329,8 @@ function renderDetail(record) {
   byId('new-filed-date').value = record.case_filed_date ?? '';
   byId('new-layout-name').value = record.layout_name ?? '';
   byId('legal-review-choice').value = record.legal_review?.choice ?? '';
+  resetProjection();
+  byId('limit-days').disabled = false;
   byId('legal-review-by').value = record.legal_review?.review_by ?? '';
   appliedCalculation = record.deadline_calculation;
   deadlinePreview.set(record.evidence.deadlines ?? [], `/api/register/${record.id}/deadline-preview`);
@@ -312,6 +338,27 @@ function renderDetail(record) {
   renderHistory(record.events ?? []);
   renderAlertHistory(record.deadline_alerts ?? []);
   byId('case-link-form').reset();
+  const suggestions = byId('link-suggestions');
+  suggestions.replaceChildren();
+  const matches = new Map();
+  for (const source of orderSources) {
+    const pattern = /\b(W\.?\s*A\.?|Writ\s+Appeal|C\.?\s*C\.?\s*C\.?)(?:\s*\([A-Z]+\))?\s*(?:No\.?\s*)?\d{1,6}\s*(?:of|\/)\s*\d{4}\b/gi;
+    for (const match of source.excerpt.matchAll(pattern)) {
+      if (match[0].toLowerCase() !== record.case_reference.toLowerCase()) {
+        matches.set(match[0], {page: source.page, kind: /^c/i.test(match[1]) ? 'contempt' : 'pending'});
+      }
+    }
+  }
+  for (const [reference, suggestion] of matches) {
+    const button = element('button', 'Check ' + reference + ' · page ' + suggestion.page);
+    button.type = 'button';
+    button.onclick = () => {
+      byId('related-number').value = reference;
+      byId('related-kind').value = suggestion.kind;
+      byId('related-source').focus();
+    };
+    suggestions.append(button);
+  }
   byId('withdraw-link-form').reset();
   byId('related-status').textContent = '';
   renderCaseLinks(record.case_links);
@@ -350,6 +397,32 @@ async function openSelected() {
   }
 }
 
+byId('support-document').addEventListener('change', async event => {
+  const input = event.target;
+  const file = input.files[0];
+  const record = selected;
+  if (!file || !record?.support_upload_url) return;
+  const status = byId('support-status');
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  status.textContent = 'Attaching supporting PDF…';
+  try {
+    const response = await fetch(record.support_upload_url, {
+      method: 'POST', headers: {'Content-Type': 'application/pdf'}, body: file,
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error);
+    if (record !== selected) return;
+    form.elements.evidence_reference.value = result.reference;
+    status.textContent = 'PDF retained. Save the action to record its reference.';
+  } catch (error) {
+    status.textContent = error.message;
+  } finally {
+    input.value = '';
+    button.disabled = false;
+  }
+});
+
 form.addEventListener('submit', async event => {
   event.preventDefault();
   const record = selected;
@@ -359,6 +432,15 @@ form.addEventListener('submit', async event => {
   button.disabled = true;
   status.textContent = 'Saving…';
   const body = {...Object.fromEntries(new FormData(form)), version: record.version};
+  if (body.action === 'legal_review' && (byId('limit-rule').value !== 'manual' || projectedLimit)) {
+    if (!projectedLimit || !byId('limit-confirm').checked) {
+      status.textContent = 'Calculate and confirm the limitation date before saving.';
+      button.disabled = false;
+      return;
+    }
+    body.limitation = projectedLimit;
+    body.confirm_limitation = true;
+  }
   if (body.action === 'deadline' && appliedCalculation) {
     body.deadline_projection = {
       deadline_index: appliedCalculation.deadline_index, trigger_date: appliedCalculation.trigger_date,
@@ -367,7 +449,8 @@ form.addEventListener('submit', async event => {
   try {
     const updated = await request(`/api/register/${record.id}/events`, body);
     if (selected?.id === record.id) {
-      renderDetail(updated);
+      const refreshed = await request('/api/register/' + updated.id);
+      if (selected?.id === record.id) renderDetail(refreshed);
       byId('record-state').textContent += ' · Action saved';
     }
   } catch (error) {
@@ -509,3 +592,44 @@ window.bdaIdentity.then(async identity => {
   await loadList();
   await openSelected();
 }).catch(error => { byId('status').textContent = error.message; });
+
+let projectedLimit = null;
+let limitRequest = 0;
+
+function resetProjection() {
+  limitRequest++;
+  projectedLimit = null;
+  byId('limit-confirm').checked = false;
+  byId('limit-confirm-box').hidden = true;
+  byId('limit-result').textContent = 'Verify the applicable rule and court calendar before saving.';
+}
+
+for (const id of ['limit-rule', 'limit-start', 'limit-days', 'limit-closed', 'limit-excluded', 'legal-review-by']) {
+  byId(id).addEventListener('input', () => {
+    if (projectedLimit && id !== 'legal-review-by') byId('legal-review-by').value = '';
+    resetProjection();
+    byId('limit-days').disabled = byId('limit-rule').value !== 'manual';
+  });
+}
+
+byId('limit-apply').addEventListener('click', async () => {
+  resetProjection();
+  const ticket = limitRequest;
+  const inputs = {
+    article: byId('limit-rule').value, start: byId('limit-start').value,
+    days: byId('limit-days').valueAsNumber, excluded: byId('limit-excluded').valueAsNumber,
+    closed: byId('limit-closed').value.split(',').map(day => day.trim()).filter(Boolean),
+  };
+  try {
+    const projection = await request('/api/limitation', inputs);
+    if (ticket !== limitRequest) return;
+    projectedLimit = projection;
+    byId('legal-review-by').value = projection.filing;
+    byId('limit-result').textContent = projection.days + ' days → ' + projection.base +
+      ' · With exclusions ' + projection.expiry + ' · Filing date ' + projection.filing;
+    byId('limit-confirm-box').hidden = false;
+    if (!byId('action-note').value) byId('action-note').value = 'Legal Cell limitation review';
+  } catch (error) {
+    if (ticket === limitRequest) byId('limit-result').textContent = error.message;
+  }
+});

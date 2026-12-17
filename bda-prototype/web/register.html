@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Case register</title>
   <link rel="stylesheet" href="/styles.css">
+  <script src="/language.js" defer></script>
   <script src="/identity.js" defer></script>
   <script src="/deadline-preview.js" defer></script>
   <script src="/register.js" defer></script>
@@ -55,6 +56,7 @@
     <article class="panel register-detail" id="detail" aria-labelledby="detail-title" hidden>
       <header class="document">
         <div><h2 id="detail-title"></h2><p id="record-state"></p></div>
+        <a id="eoffice" class="source-link" hidden>Download eOffice staging JSON</a>
         <a id="case-report" class="source-link" hidden>Case compliance report</a>
       </header>
       <div class="register-columns">
@@ -91,6 +93,25 @@
               <legend>Legal Cell decision</legend>
               <label for="legal-review-choice">Decision</label>
               <select id="legal-review-choice" name="legal_review_choice" required></select>
+              <label>Limitation Act, 1963
+                <select id="limit-rule">
+                  <option value="manual">Manual period or verified date</option>
+                  <option value="117">Article 117 · Same High Court appeal · 30 days</option>
+                  <option value="116a">Article 116(a) · CPC appeal to High Court · 90 days</option>
+                  <option value="124">Article 124 · Review outside Supreme Court · 30 days</option>
+                </select>
+              </label>
+              <label>Verified order or start date <input type="date" id="limit-start"></label>
+              <label>Legal Cell supplied calendar days <input id="limit-days" type="number" min="1" max="3650"></label>
+              <label>Net days legally excluded, including eligible copy time
+                <input type="number" id="limit-excluded" value="0" min="0" max="3650">
+              </label>
+              <label>Verified court closures, including weekends if closed (YYYY-MM-DD, comma separated)
+                <textarea id="limit-closed" rows="2"></textarea>
+              </label>
+              <button type="button" id="limit-apply">Calculate filing date</button>
+              <label id="limit-confirm-box" hidden><input type="checkbox" id="limit-confirm"> I verified the rule, start date, exclusions and court reopening date.</label>
+              <p id="limit-result" role="status">Check the governing rule and exclusions before saving.</p>
               <label for="legal-review-by">Verified legal review or limitation date, if known</label>
               <input id="legal-review-by" name="legal_review_by" type="date">
               <p class="muted">Use the date verified by the Legal Cell. The court compliance date is recorded under Update verified deadline.</p>
@@ -112,6 +133,11 @@
             <textarea id="action-note" name="note" rows="3" maxlength="3000" required></textarea>
             <label for="action-evidence">Supporting reference</label>
             <input id="action-evidence" name="evidence_reference" type="text" maxlength="500" placeholder="Memo number, revised order or completion record">
+            <div id="support-upload" hidden>
+              <label for="support-document">Attach supporting PDF</label>
+              <input id="support-document" type="file" accept="application/pdf,.pdf">
+              <p id="support-status" role="status"></p>
+            </div>
             <div class="actions"><button class="primary" type="submit">Save action</button><span id="action-status" role="status"></span></div>
           </form>
           <p id="closed-message" class="muted" hidden></p>
@@ -135,6 +161,7 @@
         <div class="register-columns">
           <form id="case-link-form" class="case-link-form">
             <h4>Verify a link</h4>
+            <div id="link-suggestions" class="actions"></div>
             <label for="related-number">Related case number</label>
             <input id="related-number" name="related_case_reference" type="text" maxlength="120" required>
             <label for="related-kind">Relationship</label>

@@ -85,7 +85,14 @@ function render(data) {
     const riskLabel = data.filters.risk_level?.[entry.risk_level] ?? entry.risk_level;
     riskCell.append(element('span', entry.risk_level === 'closed' ? riskLabel : `${riskLabel} (${entry.risk_score})`));
     if (entry.risk_factors?.length) {
-      riskCell.append(element('span', entry.risk_factors[0], 'table-detail'));
+      const reasons = element('details');
+      reasons.append(element('summary', entry.risk_factors[0], 'table-detail'));
+      for (const factor of entry.risk_factors.slice(1)) reasons.append(element('p', factor));
+      if (entry.days_remaining != null) {
+        reasons.append(element('p', entry.days_remaining < 0 ? Math.abs(entry.days_remaining) + ' days overdue' :
+          entry.days_remaining + ' days remaining'));
+      }
+      riskCell.append(reasons);
     }
     row.append(caseCell, element('td', entry.wing), element('td', data.filters.direction_type[entry.direction_type]),
       element('td', age), element('td', entry.due_date ?? 'Unconfirmed'),

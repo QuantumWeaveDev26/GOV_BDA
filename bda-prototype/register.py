@@ -23,6 +23,14 @@ DIRECTION_TYPES = {
 }
 
 SCHEMA = """
+CREATE TABLE IF NOT EXISTS court_imports (
+    digest TEXT PRIMARY KEY, archive_entry TEXT NOT NULL, imported_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS review_history (
+    id INTEGER PRIMARY KEY, digest TEXT NOT NULL, candidate_id TEXT NOT NULL,
+    reviewer TEXT NOT NULL, reviewed_at TEXT NOT NULL, payload TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS reviews_by_document ON review_history(digest);
 CREATE TABLE IF NOT EXISTS directions (
     id INTEGER PRIMARY KEY,
     source_key TEXT NOT NULL UNIQUE,
@@ -196,6 +204,39 @@ def verified_date(payload, name):
     return value
 
 
+def limitation_projection(inputs):
+    """Calculate from a reviewer-selected provision and verified calendar inputs."""
+    if not isinstance(inputs, dict):
+        raise RegisterError("Enter the limitation inputs.")
+    article = field(inputs, "article", "Applicable rule", 10)
+    days = {"117": 30, "124": 30, "116a": 90, "manual": inputs.get("days")}.get(article)
+    if type(days) is not int or not 1 <= days <= 3650:
+        raise RegisterError("Choose a rule or supply 1 to 3650 calendar days.")
+    start = verified_date(inputs, "start")
+    if not start:
+        raise RegisterError("Enter the verified start date.")
+    excluded = inputs.get("excluded", 0)
+    if type(excluded) is not int or not 0 <= excluded <= 3650:
+        raise RegisterError("Enter verified net excluded days from 0 to 3650.")
+    closures = inputs.get("closed", [])
+    if not isinstance(closures, list) or len(closures) > 366:
+        raise RegisterError("Provide at most 366 court closure dates.")
+    closed = {verified_date({"day": value}, "day") for value in closures}
+    if None in closed:
+        raise RegisterError("Enter each court closure as YYYY-MM-DD.")
+    try:
+        base = date.fromisoformat(start) + timedelta(days=days)
+        expiry = base + timedelta(days=excluded)
+        filing = expiry
+        while filing.isoformat() in closed:
+            filing += timedelta(days=1)
+    except OverflowError as exc:
+        raise RegisterError("Projected date is outside the supported range.") from exc
+    return {"article": article, "start": start, "days": days, "excluded": excluded,
+            "closed": sorted(closed), "base": base.isoformat(), "expiry": expiry.isoformat(),
+            "filing": filing.isoformat()}
+
+
 def classification(payload, *, prior_layout=None):
     filed = verified_date(payload, "case_filed_date")
     if filed and date.fromisoformat(filed) > datetime.now(IST).date():
@@ -267,6 +308,44 @@ class Register:
         db.row_factory = sqlite3.Row
         db.execute("PRAGMA foreign_keys = ON")
         return db
+
+    def log_import(self, digest, entry):
+        with closing(self.connect()) as db, db:
+            db.execute("INSERT OR IGNORE INTO court_imports VALUES (?, ?, ?)",
+                       (digest, canonical_json(entry), timestamp()))
+
+    def court_import(self, digest):
+        with closing(self.connect()) as db:
+            row = db.execute("SELECT * FROM court_imports WHERE digest=?", (digest,)).fetchone()
+        return dict(json.loads(row["archive_entry"]), imported_at=row["imported_at"]) if row else None
+
+    def save_review(self, digest, candidate, actor, payload):
+        decision = field(payload, "decision", "Review decision", 30)
+        if decision not in {"pending", "verified", "needs_context", "dismissed"}:
+            raise RegisterError("Invalid review decision.")
+        confirmed = decision == "verified"
+        sources = candidate["sources"] + candidate.get("adoption_sources", [])
+        if confirmed and any(s["method"] in ("ocr", "openai_ocr") for s in sources):
+            if payload.get("verified_scan") is not True:
+                raise RegisterError("Verify the original scan before approval.")
+        due = verified_date(payload, "verified_due_date")
+        if due and not confirmed:
+            raise RegisterError("Only verified directions can carry a date.")
+        entry = {"candidate": candidate, "decision": decision, "due_date": due,
+                 "direction": field(payload, "verified_direction", "Direction", 6000, required=confirmed),
+                 "note": field(payload, "note", "Note", 3000, required=False),
+                 "verified_scan": payload.get("verified_scan") is True,
+                 "intake": payload.get("intake")}
+        now = timestamp()
+        with closing(self.connect()) as db, db:
+            db.execute("INSERT INTO review_history(digest,candidate_id,reviewer,reviewed_at,payload) VALUES(?,?,?,?,?)",
+                       (digest, candidate["id"], actor, now, canonical_json(entry)))
+        return now
+
+    def reviews(self, digest):
+        with closing(self.connect()) as db:
+            return [dict(json.loads(row["payload"]), reviewer=row["reviewer"], reviewed_at=row["reviewed_at"])
+                    for row in db.execute("SELECT * FROM review_history WHERE digest=? ORDER BY id", (digest,))]
 
     def list(self, officer=None, *, wing=None, advocate=None, today=None, include_legal_review=False):
         today = today or datetime.now(IST).date()
@@ -456,7 +535,7 @@ class Register:
         if payload.get("decision") != "verified":
             raise RegisterError("Verify the direction before adding it to the case register.")
         source_pages = candidate["sources"] + candidate.get("adoption_sources", [])
-        if any(source.get("method") == "openai_ocr" for source in source_pages):
+        if any(source.get("method") in ("openai_ocr", "ocr") for source in source_pages):
             if payload.get("verified_scan") is not True:
                 raise RegisterError("Confirm that you checked the original scanned pages before registering this direction.")
             candidate = dict(candidate, original_scan_checked=True)
@@ -568,6 +647,11 @@ class Register:
                     "before": json.loads(old_review)["legal_review"]["after"] if old_review else None,
                     "after": {"choice": choice, "review_by": review_by, "reference": reference},
                 }
+                if payload.get("limitation") is not None:
+                    projection = limitation_projection(payload["limitation"])
+                    if projection["filing"] != review_by or payload.get("confirm_limitation") is not True:
+                        raise RegisterError("Recalculate and confirm the applicable rule and filing date.")
+                    changes["legal_review"]["after"]["limitation"] = projection
             stored_calculation = previous["deadline_calculation_json"]
             if action == "deadline":
                 new_calculation = canonical_json(deadline_calculation) if deadline_calculation else None

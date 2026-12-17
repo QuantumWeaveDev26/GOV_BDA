@@ -24,6 +24,24 @@ TEST_PASSWORD = "synthetic browser test password"
 
 
 class PilotSessionTests(unittest.TestCase):
+    @unittest.skipUnless(sys.platform == "win32", "Windows protected MFA key storage")
+    def test_mfa_required_and_replay_rejected(self):
+        import pyotp
+        with tempfile.TemporaryDirectory() as directory:
+            accounts = PilotAccounts(Path(directory) / "mfa.db")
+            accounts.add("test-mfa", "reviewer", TEST_PASSWORD)
+            sessions = PilotSessions(accounts, require_mfa=True)
+            secret = pyotp.random_base32()
+            with self.assertRaises(RegisterError):
+                sessions.login("test-mfa", TEST_PASSWORD, None)
+            with patch("time.time", return_value=1800000000):
+                accounts.enroll("test-mfa", secret, pyotp.TOTP(secret).at(1800000000))
+            with patch("time.time", return_value=1800000030):
+                code = pyotp.TOTP(secret).at(1800000030)
+                self.assertTrue(sessions.login("test-mfa", TEST_PASSWORD, None, code))
+                with self.assertRaises(RegisterError):
+                    sessions.login("test-mfa", TEST_PASSWORD, None, code)
+
     def test_rate_limit_and_absolute_session_expiry(self):
         accounts = Mock()
         accounts.authenticate.return_value = None
@@ -59,7 +77,8 @@ class PilotTests(unittest.TestCase):
         cls.accounts.add("test-commissioner", "commissioner", TEST_PASSWORD)
         cls.accounts.add("test-wing-head", "wing_head", TEST_PASSWORD, wing="Test Legal Cell")
         cls.accounts.add("test-advocate", "panel_advocate", TEST_PASSWORD)
-        cls.server = ReviewServer(("127.0.0.1", 0), Register(cls.path), pilot=PilotSessions(cls.accounts))
+        cls.server = ReviewServer(("127.0.0.1", 0), Register(cls.path), pilot=PilotSessions(cls.accounts),
+                                  source_dir=Path(cls.directory.name) / "sources")
         cls.thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
         cls.thread.start()
         cls.base = f"http://127.0.0.1:{cls.server.server_port}"
@@ -189,12 +208,36 @@ class PilotTests(unittest.TestCase):
             "case_filed_date": yesterday, "direction_type": "report",
             "document_sha256": extracted["document_sha256"], "evidence_token": candidate.pop("evidence_token"),
         }
+        dismissed = dict(direction, decision="dismissed", verified_due_date=None)
+        self.reject(403, officer_one, "/api/reviews", dismissed)
+        self.payload(reviewer, "/api/reviews", dismissed)
+        self.payload(reviewer, "/api/reviews", direction)
         self.reject(422, reviewer, "/api/register", direction)
         direction["officer"] = "officer-one"
         record = self.payload(reviewer, "/api/register", direction)
         path = f"/api/register/{record['id']}"
         original = self.payload(officer_one, path)
+        export_url = "/api/eoffice/" + str(record["id"])
+        self.reject(403, officer_one, export_url)
+        packet = self.payload(reviewer, export_url)
+        history = packet["document_reviews"]
+        self.assertEqual(["dismissed", "verified"], [row["decision"] for row in history])
+        self.assertEqual("demo-reviewer", history[-1]["reviewer"])
+        retained_path = self.payload(reviewer, path)["retained_source_url"]
+        self.assertNotIn("retained_source_url", original)
+        self.reject(401, self.client(), retained_path)
+        self.reject(403, officer_one, retained_path)
+        with self.request(reviewer, retained_path) as response:
+            self.assertEqual("application/pdf", response.headers["Content-Type"])
+            self.assertEqual(source, response.read())
         self.reject(403, officer_one, "/api/deadlines/preview", {})
+        support_path = self.payload(reviewer, path)["support_upload_url"]
+        self.reject(403, officer_one, support_path, source)
+        self.reject(422, reviewer, support_path, b"Not a PDF")
+        evidence = self.payload(reviewer, support_path, source)["reference"]
+        self.reject(403, officer_one, evidence)
+        with self.request(reviewer, evidence) as response:
+            self.assertEqual(source, response.read())
         self.reject(403, officer_one, path + "/deadline-preview", {})
         self.assertEqual("demo-reviewer", original["reviewer"])
         self.assertEqual("demo-reviewer", original["events"][0]["actor"])

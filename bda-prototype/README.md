@@ -1,5 +1,7 @@
 # BDA court order review prototype
 
+For the current Windows staging build, use [the staging runbook](STAGING.md) and [rehearsal results](STAGING-VERIFICATION.md). The demo modes below have separate storage and authentication settings.
+
 Open [the local review app](http://127.0.0.1:8765/) and choose a public or approved anonymized PDF. **Try sample order** opens a synthetic two-page order with four candidate directions, a dated requirement, event-based periods and a direction with no time limit.
 
 The extractor looks for candidate directions and deadline wording, along with page-cited case references, neutral citations, order dates, survey numbers, site numbers and BDA layout names (`intake_triage.py`). Each candidate displays a source-cited BDA wing and direction-type routing suggestion, and verified candidates offer a one-click **Fill suggested case & routing fields** button in the registration form while keeping final verification with the reviewer. Each result includes the source page, an excerpt and a link to the original PDF. When the document contains possible adoption wording for quoted directions, it appears as a separate source. Review the clause to confirm which quoted terms apply. Check the responsible party, conditions and any event that starts the clock. Enter a due date only after verifying it. Unregistered review edits live in the current browser session. Export JSON before closing, refreshing or switching orders to keep a copy.

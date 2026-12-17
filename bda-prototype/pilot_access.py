@@ -64,6 +64,9 @@ class PilotAccounts:
                 columns = {item["name"] for item in db.execute("PRAGMA table_info(pilot_accounts)")}
                 db.execute("ALTER TABLE pilot_accounts RENAME TO pilot_accounts_legacy")
             db.execute(ACCOUNT_SCHEMA)
+            db.execute("""CREATE TABLE IF NOT EXISTS mfa (
+                username TEXT PRIMARY KEY, protected_secret BLOB NOT NULL, last_step INTEGER NOT NULL
+            )""")
             if legacy:
                 wing = "wing" if "wing" in columns else "NULL"
                 db.execute(f"""
@@ -98,6 +101,37 @@ class PilotAccounts:
                            (username, role, salt, digest, wing))
         except sqlite3.IntegrityError as exc:
             raise RegisterError("This account name is already reserved.") from exc
+
+    def enroll(self, username, secret, code):
+        import time
+        import pyotp
+        import win32crypt
+
+        step = int(time.time()) // 30
+        if not self.get(username) or not pyotp.TOTP(secret).verify(code, for_time=step * 30):
+            raise RegisterError("Check the account and authenticator code.")
+        encrypted = win32crypt.CryptProtectData(secret.encode(), "BDA MFA", None, None, None, 0)
+        with closing(self.connect()) as db, db:
+            if not db.execute("INSERT OR IGNORE INTO mfa VALUES (?, ?, ?)", (username, encrypted, step)).rowcount:
+                raise RegisterError("This account is already enrolled.")
+
+    def second_factor(self, username, code, required):
+        import time
+        import pyotp
+
+        with closing(self.connect()) as db, db:
+            row = db.execute("SELECT protected_secret FROM mfa WHERE username=?", (username,)).fetchone()
+            if not row:
+                return not required
+            if not isinstance(code, str) or not re.fullmatch("[0-9]{6}", code):
+                return False
+            import win32crypt
+            secret = win32crypt.CryptUnprotectData(row[0], None, None, None, 0)[1].decode()
+            step = int(time.time()) // 30
+            if not pyotp.TOTP(secret).verify(code, for_time=step * 30):
+                return False
+            return bool(db.execute("UPDATE mfa SET last_step=? WHERE username=? AND last_step<?",
+                                   (step, username, step)).rowcount)
 
     def disable(self, username):
         with closing(self.connect()) as db, db:
@@ -135,14 +169,15 @@ class PilotAccounts:
 
 
 class PilotSessions:
-    def __init__(self, accounts):
+    def __init__(self, accounts, *, require_mfa=False):
+        self.require_mfa = require_mfa
         self.accounts = accounts
         self.tokens = {}
         self.failed = deque()
         self.login_lock = Lock()
         self.session_lock = Lock()
 
-    def login(self, username, password, previous_token):
+    def login(self, username, password, previous_token, code=None):
         with self.login_lock:
             now = monotonic()
             while self.failed and self.failed[0] <= now - LOGIN_WINDOW:
@@ -150,7 +185,7 @@ class PilotSessions:
             if len(self.failed) >= LOGIN_LIMIT:
                 raise RegisterError("Too many unsuccessful attempts. Try again shortly.", status=429)
             username = self.accounts.authenticate(username, password)
-            if username is None:
+            if username is None or not self.accounts.second_factor(username, code, self.require_mfa):
                 self.failed.append(now)
                 raise RegisterError("Incorrect username or password.", status=401)
         token = secrets.token_urlsafe(32)
@@ -197,12 +232,22 @@ def main():
     add.add_argument("username")
     add.add_argument("role", choices=ROLES)
     add.add_argument("--wing", help="Exact case-register wing name for a wing head account.")
+    enroll = commands.add_parser("enroll-mfa")
+    enroll.add_argument("username")
     disable = commands.add_parser("disable-user")
     disable.add_argument("username")
     args = parser.parse_args()
     try:
         accounts = PilotAccounts(args.db)
-        if args.command == "add-user":
+        if args.command == "enroll-mfa":
+            import pyotp
+            if not accounts.authenticate(args.username, getpass.getpass("Pilot password: ")):
+                raise RegisterError("Invalid credentials.")
+            secret = pyotp.random_base32()
+            print("Add this private setup key to your authenticator:", secret)
+            accounts.enroll(args.username, secret, getpass.getpass("Authenticator code: "))
+            print("MFA enabled. Wait for the next code before signing in.")
+        elif args.command == "add-user":
             password = getpass.getpass("Pilot password: ")
             if password != getpass.getpass("Repeat password: "):
                 raise RegisterError("Passwords did not match.")

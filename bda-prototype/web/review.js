@@ -24,8 +24,19 @@ let originalUrl;
 let selected;
 
 window.bdaIdentity.then(identity => {
+  byId('court-lookup').hidden = identity.account?.role !== 'reviewer';
   byId('openai-option').hidden = !identity.ai_available;
 });
+
+function syncOCR() {
+  byId('local-ocr').disabled = useOpenAI.checked;
+  byId('full-ocr').disabled = useOpenAI.checked || !byId('local-ocr').checked;
+  byId('local-page').disabled = byId('full-ocr').disabled || byId('full-ocr').checked;
+}
+for (const control of [useOpenAI, byId('local-ocr'), byId('full-ocr')]) {
+  control.addEventListener('change', syncOCR);
+}
+syncOCR();
 
 useOpenAI.addEventListener('change', () => {
   byId('scan-page-option').hidden = !useOpenAI.checked;
@@ -144,7 +155,9 @@ function showCandidate(candidate) {
 
   byId('detail-title').textContent = `Candidate ${candidate.id}`;
   byId('direction').textContent = candidate.direction;
+  const proposal = report.structured_order?.operative_directions.find(item => item.candidate_id === candidate.id);
   const flags = [candidate.actor_mention ? `Party mentioned: ${candidate.actor_mention}` : 'Verify the responsible party'];
+  if (proposal?.action_type) flags.push('Proposed action for review: ' + proposal.action_type);
   if (candidate.model_suggestion) {
     flags.push(`OpenAI suggestion · ${candidate.model_suggestion.model}`);
     if (candidate.model_suggestion.context === 'uncertain') flags.push('Verify whether this excerpt contains an operative direction');
@@ -185,7 +198,7 @@ function showCandidate(candidate) {
   const sources = byId('sources');
   sources.replaceChildren();
   const orderSources = [...candidate.sources, ...(candidate.adoption_sources ?? []).map(source => ({...source, context: true}))];
-  byId('scan-review').hidden = !orderSources.some(source => source.method === 'openai_ocr');
+  byId('scan-review').hidden = !orderSources.some(source => ['openai_ocr', 'ocr'].includes(source.method));
   for (const source of orderSources) {
     const method = {ocr:' · OCR', openai_ocr:' · OpenAI transcription'}[source.method] ?? '';
     const label = `${source.context ? 'Possible adoption wording · ' : ''}Open page ${source.page}${method}`;
@@ -244,7 +257,7 @@ byId('apply-triage').addEventListener('click', () => {
   byId('register-status').textContent = 'Suggested fields filled from order evidence. Verify every field before registering.';
 });
 
-async function analyze(file, name) {
+async function analyze(file, name, intake = null) {
   if (!file || choose.disabled) return;
   const status = byId('status');
   const error = byId('error');
@@ -256,6 +269,7 @@ async function analyze(file, name) {
     return;
   }
 
+  if (byId('local-ocr').checked && !useOpenAI.checked && !byId('local-page').reportValidity()) return;
   const withAI = useOpenAI.checked;
   if (withAI && !scanPage.checkValidity()) {
     scanPage.reportValidity();
@@ -269,6 +283,11 @@ async function analyze(file, name) {
   choose.disabled = sample.disabled = true;
   try {
     const headers = {'Content-Type': 'application/pdf'};
+    if (!withAI && byId('local-ocr').checked) {
+      const full = byId('full-ocr').checked;
+      headers['X-BDA-Local-OCR'] = full ? 'full' : 'yes';
+      if (!full && byId('local-page').value) headers['X-BDA-Scan-Page'] = byId('local-page').value;
+    }
     if (withAI) headers['X-BDA-Use-OpenAI'] = 'yes';
     if (Number.isInteger(pageNumber)) headers['X-BDA-Scan-Page'] = String(pageNumber);
     const response = await fetch('/api/extract', {
@@ -280,6 +299,10 @@ async function analyze(file, name) {
     if (originalUrl) URL.revokeObjectURL(originalUrl);
     originalUrl = URL.createObjectURL(new Blob([file], { type: 'application/pdf' }));
     report = payload;
+    report.intake = intake ?? {source: byId('intake-source').value, reference: byId('intake-ref').value.trim()};
+    byId('previous').hidden = !report.review_history?.length;
+    byId('previous-list').replaceChildren(...(report.review_history ?? []).map(row =>
+      makeElement('li', [row.reviewed_at, row.reviewer, row.candidate.id, row.decision, row.direction, row.note].join(' · '))));
     documentName = name;
     reviews.clear();
     drafts.clear();
@@ -287,10 +310,20 @@ async function analyze(file, name) {
     calculations.clear();
     registerForm.reset();
     byId('register-status').textContent = '';
-    byId('document-title').textContent = name;
+    const structured = report.structured_order;
+    byId('document-title').textContent = [name, structured?.case_number, structured?.disposal_date].filter(Boolean).join(' · ');
     const warnings = byId('warnings');
     warnings.replaceChildren(...report.warnings.map(message => makeElement('li', message)));
     warnings.hidden = !report.warnings.length;
+    const scans = report.ocr_review ?? [];
+    byId('ocr-panel').hidden = !scans.length;
+    byId('ocr-summary').textContent = 'OCR transcripts · ' + scans.length + ' of ' + report.page_count + ' pages';
+    byId('ocr-pages').replaceChildren(...scans.map(scan => {
+      const section = document.createElement('details');
+      section.append(makeElement('summary', 'Page ' + scan.page + ' · confidence ' + scan.confidence + '/100'),
+                     sourceLink('Open original page', scan.page), makeElement('p', scan.text || 'No text recovered'));
+      return section;
+    }));
     renderCaseMetadata();
     byId('results').hidden = false;
     showCandidate(report.candidates[0]);
@@ -308,9 +341,18 @@ async function analyze(file, name) {
 
 choose.addEventListener('click', () => upload.click());
 upload.addEventListener('change', () => {
-  const file = upload.files[0];
+  const files = Array.from(upload.files);
   upload.value = '';
-  if (file) analyze(file, file.name);
+  byId('batch').replaceChildren();
+  if (files.length > 1) {
+    for (const file of files) {
+      const button = document.createElement('button');
+      button.textContent = file.name;
+      button.onclick = () => analyze(file, file.name);
+      byId('batch').append(button);
+    }
+  }
+  if (files.length) analyze(files[0], files[0].name);
 });
 
 sample.addEventListener('click', async () => {
@@ -332,7 +374,7 @@ form.addEventListener('input', () => {
   showRegistration();
 });
 
-form.addEventListener('submit', event => {
+form.addEventListener('submit', async event => {
   event.preventDefault();
   const review = formValues();
   if (review.decision === 'verified' && !review.verified_direction) {
@@ -347,9 +389,32 @@ form.addEventListener('submit', event => {
     byId('review-status').textContent = 'Use a verified decision to record a confirmed date.';
     return;
   }
+  const current = selected;
+  let reviewedAt = new Date().toISOString();
+  if (report.review_history) {
+    const {evidence_token, ...candidate} = current;
+    const button = form.querySelector('button[type="submit"]');
+    button.disabled = true;
+    try {
+      const response = await fetch('/api/reviews', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({...review, candidate, evidence_token, intake: report.intake,
+                              document_sha256: report.document_sha256}),
+      });
+      const saved = await response.json();
+      if (!response.ok) throw new Error(saved.error);
+      if (current !== selected || JSON.stringify(review) !== JSON.stringify(formValues())) return;
+      reviewedAt = saved.reviewed_at;
+    } catch (error) {
+      byId('review-status').textContent = error.message;
+      return;
+    } finally {
+      button.disabled = false;
+    }
+  }
   drafts.delete(selected.id);
-  reviews.set(selected.id, { ...review, reviewed_at: new Date().toISOString() });
-  byId('review-status').textContent = 'Review saved for this session.';
+  reviews.set(selected.id, { ...review, reviewed_at: reviewedAt });
+  byId('review-status').textContent = report.review_history ? 'Review recorded in audit history.' : 'Review saved for this session.';
   showQueue();
   showRegistration();
 });
@@ -413,4 +478,99 @@ exportButton.addEventListener('click', () => {
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
   byId('status').textContent = 'Review JSON exported.';
+});
+
+async function courtRequest(endpoint, payload) {
+  const response = await fetch('/api/court/' + endpoint, {
+    method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(payload),
+  });
+  if (!response.ok) throw new Error((await response.json()).error);
+  return response;
+}
+
+byId('court-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const query = {cnr: byId('court-cnr').value.toUpperCase().replace(/[ -]/g, ''), year: byId('court-year').value};
+  const status = byId('court-status');
+  const results = byId('court-results');
+  results.replaceChildren();
+  status.textContent = 'Searching the public archive…';
+  form.querySelector('button').disabled = true;
+  try {
+    const response = await courtRequest('search', query);
+    const {orders, truncated} = await response.json();
+    status.textContent = orders.length ? query.cnr + (truncated ? ' · First 100 entries' : '') : 'No archived orders found for this CNR and year.';
+    for (const key of orders) {
+      const name = key.split('/').pop();
+      const button = makeElement('button', 'Review ' + name);
+      button.onclick = async () => {
+        button.disabled = true;
+        try {
+          const pdf = await courtRequest('download', {...query, key});
+          await analyze(await pdf.blob(), name, {source: 'court', reference: key});
+        } catch (error) {
+          status.textContent = error.message;
+        } finally {
+          button.disabled = false;
+        }
+      };
+      results.append(button);
+    }
+  } catch (error) {
+    status.textContent = error.message;
+  } finally {
+    form.querySelector('button').disabled = false;
+  }
+});
+
+byId('respondent-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  const button = event.currentTarget.querySelector('button');
+  const status = byId('respondent-status');
+  const results = byId('respondent-results');
+  const year = byId('respondent-year').value;
+  results.hidden = true;
+  button.disabled = true;
+  status.textContent = 'Checking the public High Court index…';
+  try {
+    const response = await courtRequest('respondent', {year});
+    const {matches} = await response.json();
+    status.textContent = matches.length + ' disposed cases in ' + year;
+    const select = byId('respondent-select');
+    select.replaceChildren(...matches.map((item, index) =>
+      new Option(item.disposal_date + ' · ' + item.case_number + ' · ' + item.respondent, index)));
+    results.hidden = !matches.length;
+    byId('open-match').onclick = async () => {
+      const {key, cnr} = matches[select.value];
+      await importCourtPDF('download', {year, cnr, key, respondent_search: true},
+                           byId('open-match'), status, {source: 'public_archive', reference: key});
+    };
+  } catch (error) {
+    status.textContent = error.message;
+  } finally {
+    button.disabled = false;
+  }
+});
+
+async function importCourtPDF(endpoint, body, button, status, intake) {
+  if (choose.disabled) return;
+  button.disabled = true;
+  status.textContent = 'Downloading order…';
+  try {
+    const response = await courtRequest(endpoint, body);
+    status.textContent = 'Downloaded. Check the original before approval.';
+    await analyze(await response.blob(), intake.reference.split('/').pop() || 'order.pdf', intake);
+  } catch (error) {
+    status.textContent = error.message + ' You can also upload the downloaded PDF.';
+  } finally {
+    button.disabled = false;
+  }
+}
+
+byId('official-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  const url = new URL(byId('official-url').value);
+  await importCourtPDF('official', {url: url.href}, event.currentTarget.querySelector('button'),
+                       byId('official-status'), {source: url.hostname, reference: url.pathname});
 });
