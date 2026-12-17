@@ -150,3 +150,44 @@ main.signin {width:min(90%,450px);margin-top:5vh}
   .table-scroll {max-width:100%}
   .panel,.fields>div,fieldset,form {min-width:0}
 }
+body:has(#public-cases:not([hidden])) :is(#overview,#scope) {display:none}
+#view-switch {margin:0 0 18px;gap:12px;flex-wrap:wrap}
+#view-switch a {padding:9px 12px;border-radius:7px;text-decoration:none;font-weight:600}
+#view-switch a[aria-current=true] {background:#0b604e;color:white}
+#view-switch a:last-child {margin-left:auto}
+#public-info,#layout-counts p {color:var(--muted);font-size:14px}
+#public-counts dd {margin:0;font-size:28px;font-weight:650}
+#layout-counts,#public-list article {padding:18px 22px}
+#layout-counts {margin:18px 0}
+#layout-counts button {margin:5px 10px 0 0;background:#edf7f3;color:#075442}
+#find-order {flex:1;min-width:0}
+#public-filter {max-width:100%;width:auto}
+#public-list details a {display:block;margin-top:14px}
+#public-list details button {color:white;background:var(--accent);max-width:100%}
+#public-list article {border-top:1px solid var(--line);overflow-wrap:anywhere}
+#public-list article>a:first-child {font-size:17px;font-weight:650}
+#public-list span,#public-list article>a {margin-right:15px;display:inline-block}
+#public-list span,#public-list p {font-size:14px;color:var(--muted)}
+#public-list strong {display:block;color:#935116;font-size:14px;margin-top:7px}
+#public-list details {margin:9px 0 0;font-size:14px}
+#more-orders {margin:14px 22px}
+body.architecture {padding:0}
+.architecture main {max-width:1150px}
+.architecture h1 {margin-top:26px}
+.architecture figure {margin:24px 0;padding:24px}
+.architecture figcaption {font-weight:650;font-size:18px}
+.architecture ol {display:grid;grid-template-columns:repeat(4,1fr);gap:32px;padding:0;list-style:none}
+.architecture li {position:relative;background:#eaf5ef;padding:16px;border-radius:8px}
+.architecture b {display:block;color:#105646;margin-bottom:6px}
+.architecture [reversed] li {background:#f9f4e8}
+.architecture li:not(:last-child)::after {content:"→";position:absolute;right:-27px;top:40%;font-size:20px}
+@media(max-width:800px) {
+  .architecture ol {grid-template-columns:1fr}
+  .architecture li:not(:last-child)::after {content:"↓";top:100%;left:50%}
+  #find-order {flex-basis:100%}
+  #view-switch a:last-child {margin:0}
+}
+@media print {
+  .architecture main {padding:0}
+  .architecture main>a {display:none}
+}

@@ -235,6 +235,10 @@ class PilotTests(unittest.TestCase):
         original = self.payload(officer_one, path)
         export_url = "/api/eoffice/" + str(record["id"])
         self.reject(403, officer_one, export_url)
+        self.reject(403, officer_one, export_url + "/efile")
+        efile = self.payload(reviewer, export_url + "/efile")
+        self.assertEqual(original["direction"], efile["payload"]["direction"])
+        self.assertIsNone(efile["payload"]["action_taken_note"])
         packet = self.payload(reviewer, export_url)
         history = packet["document_reviews"]
         self.assertEqual(["dismissed", "verified"], [row["decision"] for row in history])

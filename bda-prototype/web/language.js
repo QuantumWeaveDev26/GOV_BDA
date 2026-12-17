@@ -30,7 +30,7 @@
     'Notice and recipient': 'ಸೂಚನೆ ಮತ್ತು ಸ್ವೀಕರಿಸುವವರು',
     'Verified date': 'ಪರಿಶೀಲಿಸಿದ ದಿನಾಂಕ',
     'Acknowledgment': 'ಸ್ವೀಕೃತಿ',
-    'Try sample order': 'ಮಾದರಿ ಆದೇಶವನ್ನು ಪ್ರಯತ್ನಿಸಿ',
+    'Open public BDA orders': 'ಸಾರ್ವಜನಿಕ ಬಿಡಿಎ ಆದೇಶಗಳನ್ನು ತೆರೆಯಿರಿ',
     'Source evidence': 'ಮೂಲ ದಾಖಲೆ',
     'Reviewed direction': 'ಪರಿಶೀಲಿಸಿದ ನಿರ್ದೇಶನ',
     'Register direction': 'ನಿರ್ದೇಶನವನ್ನು ನೋಂದಾಯಿಸಿ',

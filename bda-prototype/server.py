@@ -39,6 +39,9 @@ ALERT_ACK_PATH = re.compile(r"/api/alerts/(?:(legal-review)/)?([1-9][0-9]{0,17})
 ALERT_SCAN_SECONDS = 30
 MAX_JSON_BYTES = 256 * 1024
 STATIC = {
+    "/public.js": ("web/public.js", "text/javascript; charset=utf-8"),
+    "/integration": ("web/integration.html", "text/html; charset=utf-8"),
+    "/efile.schema.json": ("web/efile.schema.json", "application/json"),
     "/": ("web/index.html", "text/html; charset=utf-8"),
     "/register": ("web/register.html", "text/html; charset=utf-8"),
     "/alerts": ("web/alerts.html", "text/html; charset=utf-8"),
@@ -159,15 +162,44 @@ class ReviewHandler(BaseHTTPRequestHandler):
         report_path = REPORT_PATH.fullmatch(self.path)
         path, _, query = self.path.partition("?")
         try:
+            public = re.fullmatch(r"/api/public-orders(?:/(KAHC01[0-9]{10})(?:/efile/(D[0-9]{1,5}))?)?", self.path)
+            if public and not self.server.pilot:
+                from public_orders import INDEX
+                orders = json.loads(INDEX.read_text(encoding="utf8")) if INDEX.is_file() else []
+                if not public.group(1):
+                    self.json(200, orders)
+                    return
+                row = next((r for r in orders if r["cnr"] == public.group(1)), None)
+                if row:
+                    pdf = INDEX.parent / (public.group(1) + ".pdf")
+                    if pdf.is_file():
+                        data = pdf.read_bytes()
+                        if hashlib.sha256(data).hexdigest() == row["digest"]:
+                            if public.group(2):
+                                from integrations import public_preview
+                                item = next((d for d in row["directions"] if d["candidate_id"] == public.group(2)), None)
+                                if not item:
+                                    raise RegisterError("Direction unavailable.", status=404)
+                                name = f"BDA-preview-{row['cnr']}-{public.group(2)}.json"
+                                self.json(200, public_preview(row, item),
+                                          (("Content-Disposition", f'attachment; filename="{name}"'),))
+                                return
+                            self.respond(200, data, "application/pdf")
+                            return
+                raise RegisterError("Public order unavailable or changed.", status=404)
             export = re.fullmatch(r"/api/eoffice/([1-9][0-9]{0,17})(?:/(efile|draft|legal-record))?", self.path)
             if export:
-                if not self.require_account(reviewer=True):
+                account = self.require_account(reviewer=True)
+                if not account and export.group(2) != "efile":
                     raise RegisterError("Pilot sign-in required.", status=403)
                 record = self.server.register.get(int(export.group(1)))
                 if export.group(2):
                     from integrations import handoff
                     kind = export.group(2)
-                    self.json(200, handoff(record, kind), (("Content-Disposition", f'attachment; filename="BDA-{kind}.json"'),))
+                    packet = handoff(record, kind)
+                    if not account:
+                        packet["mode"] = "demo-preview-only"
+                    self.json(200, packet, (("Content-Disposition", f'attachment; filename="BDA-{kind}.json"'),))
                     return
                 from datetime import datetime
                 from register import IST

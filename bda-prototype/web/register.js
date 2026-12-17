@@ -264,6 +264,8 @@ function renderDetail(record) {
   for (const a of document.querySelectorAll('[data-packet]')) {
     a.href = '/api/eoffice/' + record.id + '/' + a.dataset.packet;
   }
+  byId('efile-export').hidden = Boolean(account && account.role !== 'reviewer');
+  byId('efile-export').onclick = () => window.location.assign('/api/eoffice/' + record.id + '/efile');
   byId('handoff').hidden = account?.role !== 'reviewer';
   byId('eoffice').href = '/api/eoffice/' + record.id;
   const caseReport = byId('case-report');

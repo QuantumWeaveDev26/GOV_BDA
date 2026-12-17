@@ -10,6 +10,7 @@
   <script src="/language.js" defer></script>
   <script src="/identity.js" defer></script>
   <script src="/oversight.js" defer></script>
+  <script src="/public.js" defer></script>
 </head>
 <body>
   <header class="masthead">
@@ -32,6 +33,28 @@
     <p id="identity-status" role="status"></p>
     <p id="status" class="status" role="status"></p>
 
+    <nav id="view-switch" class="actions" hidden>
+      <a href="#public">Public judgments</a><a href="#verified">Verified register</a>
+      <a href="/integration">e-Office architecture ↗</a>
+    </nav>
+    <section id="public-cases" hidden>
+      <p id="public-info"></p>
+      <dl id="public-counts" class="overview-metrics"></dl>
+      <div id="layout-counts" class="panel"></div>
+      <div class="panel register-queue">
+        <div class="queue-heading">
+          <input type="search" id="find-order" placeholder="Case, survey, site or wording" aria-label="Search public orders">
+          <select id="public-filter" aria-label="Order category">
+            <option value="">All orders</option><option value="WP">Writ petitions</option>
+            <option value="WA">Writ appeals</option><option value="eight">Eight-week directions</option>
+            <option value="past">Projected date passed</option><option value="kn">Kannada text</option>
+          </select>
+          <span id="matches" role="status"></span>
+        </div>
+        <div id="public-list"></div>
+        <button type="button" id="more-orders">Show more orders</button>
+      </div>
+    </section>
     <div id="overview" hidden>
       <form id="overview-filters" class="panel overview-filters" aria-label="Filter compliance overview">
         <div><label for="wing">Wing</label><select id="wing" name="wing"></select></div>

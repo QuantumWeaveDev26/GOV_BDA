@@ -1,0 +1,88 @@
+"""Build a read-only, unverified public case index separate from compliance records."""
+from datetime import date
+from hashlib import sha256
+import json
+from pathlib import Path
+import re
+
+from deadline_calculation import AMOUNT_UNIT, number, add_period, CalendarError
+from extraction import extract_order, page_texts
+from staging_intake import ARCHIVE, bda_orders, download_pdf
+
+ROOT = Path(__file__).resolve().parent / "data" / "public"
+INDEX = ROOT / "orders.json"
+LAYOUTS = {
+    "Arkavathy": r"\barka[vw]a(?:th|t)[iy]\s+layout\b",
+    "Nadaprabhu Kempegowda": r"\bkempe\s*gowda\s+layout\b",
+    "Banashankari": r"\bbanashankar[iy]\s+(?:(?:[ivx]+|\d+(?:st|nd|rd|th)?)\s+)?(?:stage|layout)\b",
+}
+
+
+def projection(direction, disposal):
+    text = direction["wording"]
+    periods = list(AMOUNT_UNIT.finditer(text))
+    if len(periods) != 1 or direction["conditional"]:
+        return None
+    match = periods[0]
+    if not re.match(r"\s+from today\b", text[match.end():], re.I):
+        return None
+    if not re.search(r"\bBDA\b", text, re.I):
+        return None
+    try:
+        count = number(match["amount"])
+        if match["digits"] and int(match["digits"]) != count:
+            return None
+        return add_period(date.fromisoformat(disposal), count, match["unit"].lower().rstrip("s")).isoformat()
+    except (ValueError, KeyError, CalendarError, OverflowError):
+        return None
+
+
+def summarize(entry, data):
+    pages = page_texts(data)[0]
+    text = " ".join(" ".join(p["text"] for p in pages).split())
+    if not re.search(r"development\s+authority|\bb\.?d\.?a\b", text, re.I):
+        return None
+    report = extract_order(data)["structured_order"]
+    directions = report["operative_directions"]
+    for item in directions:
+        item["projected"] = projection(item, entry["disposal_date"])
+        item["eight"] = bool(re.search(r"\b(?:eight|8)\s*(?:\(8\)\s*)?weeks\b", item["wording"], re.I))
+    directions.sort(key=lambda item: (not item["projected"], not item["eight"]))
+    return {**{key: entry[key] for key in ("case_number", "cnr", "key", "disposal_date")},
+            "digest": sha256(data).hexdigest(), "url": f"https://{ARCHIVE}/" + entry["key"],
+            "directions": directions, "properties": report["property_metadata"],
+            "layouts": [name for name, pattern in LAYOUTS.items() if re.search(pattern, text, re.I)],
+            "kannada": bool(re.search("[ಀ-೿]", text))}
+
+
+def build():
+    ROOT.mkdir(parents=True, exist_ok=True)
+    entries = []
+    for year in range(2026, 2017, -1):
+        path = ROOT / f"{year}.json"
+        if not path.exists():
+            path.write_text(json.dumps(list(bda_orders(str(year)).values())))
+        entries.extend(json.loads(path.read_text()))
+    cases = {}
+    for prefix, limit in (("WA/", 30), ("WP/", 145)):
+        matches = [e for e in entries if e["case_number"].startswith(prefix) and e["disposal_nature"] == "DISPOSED"]
+        for entry in matches[:limit]:
+            path = ROOT / (entry["cnr"] + ".pdf")
+            try:
+                if not path.exists():
+                    path.write_bytes(download_pdf(f"https://{ARCHIVE}/" + entry["key"]))
+                row = summarize(entry, path.read_bytes())
+                if row:
+                    cases.setdefault(row["case_number"], row)
+            except (ValueError, OSError) as exc:
+                print(entry["cnr"], exc)
+    if not cases:
+        raise RuntimeError("No readable orders found")
+    temp = INDEX.with_suffix(".tmp")
+    temp.write_text(json.dumps(list(cases.values())), encoding="utf8")
+    temp.replace(INDEX)
+    print(len(cases), "indexed")
+
+
+if __name__ == "__main__":
+    build()

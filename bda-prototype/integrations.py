@@ -24,6 +24,14 @@ def envelope(operation, payload):
     return packet
 
 
+def public_preview(row, candidate):
+    data = {"subject": "Court compliance · " + row["case_number"], "case_reference": row["case_number"],
+            "document_sha256": row["digest"], "direction": candidate["wording"], "due_date": None,
+            "action_taken_note": None, "projected_date": candidate["projected"], "pages": candidate["pages"],
+            "status": "unverified", "cnr": row["cnr"], "source": row["url"]}
+    return dict(envelope(OPERATIONS["efile"], data), mode="demo-preview-only")
+
+
 def handoff(row, kind):
     if not row.get("reviewer"):
         raise ValueError("A verified reviewer is required.")
@@ -31,6 +39,15 @@ def handoff(row, kind):
         "case_reference", "id", "document_sha256", "reviewer", "wing", "officer"
     )}
     data["subject"] = "Court compliance · " + row["case_reference"]
+    if kind == "efile":
+        action = next((event for event in reversed(row.get("events", []))
+                       if event["action"] in {"progress", "complete", "reopen", "supersede"}), None)
+        data.update(direction=row["direction"], due_date=row.get("due_date"),
+                    action_taken_note=action["note"] if action else None,
+                    action_taken_at=action["occurred_at"] if action else None,
+                    action_taken_by=action["actor"] if action else None,
+                    evidence_reference=action["evidence_reference"] or None if action else None,
+                    status=row["status"])
     if kind != "efile":
         data.update({key: row.get(key) for key in ("direction", "due_date", "property_reference", "layout_name")})
         data["decision"] = row.get("legal_review", {}).get("choice")
@@ -58,6 +75,8 @@ def notices(register, today=None):
 
 
 def send(packet):
+    if packet.get("mode") == "demo-preview-only" or packet["payload"].get("status") == "unverified":
+        raise ValueError("Unverified previews cannot be delivered.")
     prefix = {"deadlineNotice": "NOTICES", "upsertLegalRecord": "RECORDS"}.get(packet["operation"], "EOFFICE")
     url = os.getenv("BDA_" + prefix + "_URL", "")
     token = os.getenv("BDA_" + prefix + "_TOKEN", "")

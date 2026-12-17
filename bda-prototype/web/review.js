@@ -358,9 +358,26 @@ upload.addEventListener('change', () => {
 
 sample.addEventListener('click', async () => {
   try {
-    const response = await fetch('/sample.pdf');
-    if (!response.ok) throw new Error('The sample PDF could not be loaded.');
-    await analyze(await response.blob(), 'Sample BDA order (synthetic).pdf');
+    const identity = await window.bdaIdentity;
+    if (identity.mode === 'demo') location.assign('/oversight#public');
+    else {
+      byId('court-lookup').open = true;
+      byId('court-lookup').scrollIntoView();
+    }
+  } catch (error) {
+    byId('error').textContent = error.message;
+    byId('error').hidden = false;
+  }
+});
+
+window.bdaIdentity.then(async identity => {
+  const cnr = new URLSearchParams(location.hash.slice(1)).get('public');
+  if (identity.mode !== 'demo' || !/^KAHC01[0-9]{10}$/.test(cnr)) return;
+  try {
+    const response = await fetch('/api/public-orders/' + cnr);
+    if (!response.ok) throw new Error('Unable to open this public order.');
+    await analyze(await response.blob(), cnr + '.pdf', {source:'court', reference:cnr});
+    if (!byId('results').hidden) byId('results').scrollIntoView();
   } catch (error) {
     byId('error').textContent = error.message;
     byId('error').hidden = false;

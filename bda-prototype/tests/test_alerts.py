@@ -62,7 +62,12 @@ class AlertTests(unittest.TestCase):
         self.alerts.acknowledge(self.alerts.list(OFFICER, TODAY)[0]["id"], OFFICER, TODAY)
         self.assertEqual(2, len(list(notices(self.register, TODAY))))
         row = self.register.get(record)
-        self.assertNotIn("direction", handoff(row, "efile")["payload"])
+        exported = handoff(row, "efile")["payload"]
+        self.assertEqual(("Test case", "Take synthetic action", "2026-12-09", None),
+                         tuple(exported[k] for k in ("case_reference", "direction", "due_date", "action_taken_note")))
+        self.event(record, "progress")
+        updated = handoff(self.register.get(record), "efile")["payload"]
+        self.assertEqual("Synthetic review event", updated["action_taken_note"])
         self.assertEqual("Take synthetic action", handoff(row, "draft")["payload"]["direction"])
         self.assertEqual("open", handoff(row, "legal-record")["payload"]["status"])
 
@@ -74,6 +79,20 @@ class AlertTests(unittest.TestCase):
         self.assertEqual([], dashboard(self.register, OTHER, {}, TODAY)["calendar"])
         self.event(record, "complete", evidence_reference="Synthetic proof")
         self.assertEqual([], dashboard(self.register, REVIEWER, {}, TODAY)["calendar"])
+
+    def test_unverified_preview_cannot_be_delivered(self):
+        from integrations import public_preview
+        from public_orders import projection
+        item = {"wording": "The BDA shall act within six weeks from today.", "conditional": False, "pages": [2]}
+        item["projected"] = projection(item, "2026-04-29")
+        self.assertEqual("2026-06-10", item["projected"])
+        packet = public_preview({"case_number": "WP/1/2026", "cnr": "test", "digest": "a"*64, "url": "test"}, item)
+        self.assertIsNone(packet["payload"]["due_date"])
+        self.assertIsNone(packet["payload"]["action_taken_note"])
+        with self.assertRaisesRegex(ValueError, "Unverified"):
+            send(packet)
+        item["wording"] = "BDA shall act within eight weeks from receipt of this order."
+        self.assertIsNone(projection(item, "2026-04-29"))
 
     def test_bridge_fails_closed_and_sends_idempotency_key(self):
         packet = handoff(self.register.get(self.direction("2026-12-11")), "draft")

@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>e-Office integration | BDA</title>
+<link rel="stylesheet" href="/styles.css">
+<link rel="stylesheet" href="/workspace.css">
+</head>
+<body class="architecture">
+<main class="wrap">
+<a href="/oversight">← Compliance overview</a>
+<h1>e-Office integration</h1>
+<p>Staging design · No live submissions</p>
+<figure class="panel">
+<figcaption>Outbound REST request</figcaption>
+<ol>
+<li><b>BDA register</b>Legal Cell verifies the direction and records the officer’s action.</li>
+<li><b>eFile JSON</b>Export the subject, direction, deadline, latest action and PDF hash.</li>
+<li><b>Approved gateway</b>Operator sends HTTPS POST with a bearer token and idempotency key.</li>
+<li><b>NAPIX → NIC eOffice</b>Map agency identifiers, create an eFile or attach a Draft for Approval.</li>
+</ol>
+<figcaption>Proposed status webhook</figcaption>
+<ol reversed>
+<li><b>NIC eOffice</b>Return file number, approval status and event ID.</li>
+<li><b>Gateway</b>Verify sender and signature. Reject duplicate events.</li>
+<li><b>BDA legal records</b>Match case and direction IDs. Record the receipt and timestamp.</li>
+<li><b>Legal Cell</b>Review the response and evidence before closing a direction.</li>
+</ol>
+</figure>
+<h2>Payload mapping</h2>
+<p>Case No. → case_reference · Operative Direction → direction · Due Date → due_date · Action-Taken Note → action_taken_note</p>
+<p>Missing dates and actions are null. The bridge records HTTP acceptance only. NIC field mapping, agency credentials and incoming webhook processing remain pending.</p>
+<a href="/efile.schema.json">View staging JSON Schema</a> · <a href="/register">Case register</a>
+</main>
+</body>
+</html>

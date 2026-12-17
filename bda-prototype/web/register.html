@@ -59,16 +59,17 @@
     <article class="panel register-detail" id="detail" aria-labelledby="detail-title" hidden>
       <header class="document">
         <div><h2 id="detail-title"></h2><p id="record-state"></p></div>
+        <button id="efile-export" class="primary" type="button" hidden>Export to e-Office / eFile JSON</button>
         <details id="handoff" hidden>
           <summary>Export for eOffice or BDA records</summary>
           <p>Staging JSON only. Downloading does not send or file a document.</p>
           <div class="actions">
             <a id="eoffice" class="source-link">Audit package</a>
-            <a data-packet="efile">Create eFile</a>
             <a data-packet="draft">Draft for approval</a>
             <a data-packet="legal-record">BDA legal record</a>
           </div>
         </details>
+        <a href="/integration">e-Office architecture</a>
         <a id="case-report" class="source-link" hidden>Case compliance report</a>
       </header>
       <div class="register-columns">

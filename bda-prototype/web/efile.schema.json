@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "BDA eFile staging bridge",
+  "type": "object",
+  "required": [
+    "operation",
+    "schema",
+    "payload",
+    "idempotencyKey"
+  ],
+  "properties": {
+    "schema": {
+      "const": "bda.bridge.v1"
+    },
+    "operation": {
+      "const": "createEFile"
+    },
+    "idempotencyKey": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "payload": {
+      "type": "object",
+      "required": [
+        "subject",
+        "case_reference",
+        "direction",
+        "due_date",
+        "action_taken_note",
+        "document_sha256"
+      ],
+      "properties": {
+        "subject": {
+          "type": "string"
+        },
+        "case_reference": {
+          "type": "string",
+          "minLength": 1
+        },
+        "direction": {
+          "type": "string",
+          "minLength": 1
+        },
+        "due_date": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date"
+        },
+        "action_taken_note": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "document_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      }
+    }
+  }
+}
