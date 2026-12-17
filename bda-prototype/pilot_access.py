@@ -224,10 +224,36 @@ def session_cookie(token):
     return f"{COOKIE_NAME}={token or ''}; Path=/; Max-Age={SESSION_SECONDS if token else 0}; HttpOnly; SameSite=Strict"
 
 
+def setup_roles(accounts):
+    """Provision rehearsal identities without default passwords or shared OTP keys."""
+    import pyotp
+    for username, role in (("mock-commissioner", "commissioner"), ("mock-legal", "reviewer"),
+                           ("mock-engineering", "officer"), ("mock-land", "officer")):
+        print(f"Staging account {username} ({role})")
+        existing = accounts.get(username)
+        if existing and existing["role"] != role:
+            raise RegisterError("Existing account role differs. Choose a separate staging database.")
+        with closing(accounts.connect()) as db:
+            if existing and db.execute("SELECT 1 FROM mfa WHERE username=?", (username,)).fetchone():
+                print("Already enrolled.")
+                continue
+        password = getpass.getpass("Pilot password: ")
+        if not existing:
+            if password != getpass.getpass("Repeat password: "):
+                raise RegisterError("Passwords did not match.")
+            accounts.add(username, role, password)
+        elif not accounts.authenticate(username, password):
+            raise RegisterError("Invalid credentials.")
+        secret = pyotp.random_base32()
+        print("Add this private setup key to your authenticator:", secret)
+        accounts.enroll(username, secret, getpass.getpass("Authenticator code: "))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--db", type=Path, default=DEFAULT_PILOT_DB)
     commands = parser.add_subparsers(dest="command", required=True)
+    commands.add_parser("setup-roles")
     add = commands.add_parser("add-user")
     add.add_argument("username")
     add.add_argument("role", choices=ROLES)
@@ -239,7 +265,9 @@ def main():
     args = parser.parse_args()
     try:
         accounts = PilotAccounts(args.db)
-        if args.command == "enroll-mfa":
+        if args.command == "setup-roles":
+            setup_roles(accounts)
+        elif args.command == "enroll-mfa":
             import pyotp
             if not accounts.authenticate(args.username, getpass.getpass("Pilot password: ")):
                 raise RegisterError("Invalid credentials.")

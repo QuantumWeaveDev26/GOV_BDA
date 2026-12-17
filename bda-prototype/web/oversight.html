@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Compliance overview</title>
   <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/workspace.css">
+  <script src="/workspace.js" defer></script>
   <script src="/language.js" defer></script>
   <script src="/identity.js" defer></script>
   <script src="/oversight.js" defer></script>
@@ -12,8 +14,8 @@
 <body>
   <header class="masthead">
     <div class="wrap masthead-inner">
-      <span>BDA · Compliance prototype</span>
-      <nav class="top-nav" aria-label="Prototype views">
+      <span>BDA</span>
+      <nav class="top-nav" aria-label="Workspace">
         <a href="/" id="review-nav" data-case-nav>Review order</a>
         <a href="/register" data-case-nav>Case register</a>
         <a href="/alerts" data-case-nav data-alert-nav>Alerts</a>
@@ -39,6 +41,7 @@
         <div><label for="risk_level">Contempt risk</label><select id="risk_level" name="risk_level"></select></div>
       </form>
       <dl id="metrics" class="overview-metrics" aria-label="Direction counts"></dl>
+      <section id="risk-chart" class="panel" aria-label="Contempt risk distribution" hidden></section>
       <p class="muted overview-note">Priority uses verified due dates. Contempt risk scores overdue days, verified contempt links, pending Legal Cell decisions and case age transparently. Recurring layouts count distinct cases in the filtered results.</p>
       <section id="executive-brief" class="panel brief-panel" aria-labelledby="brief-title" hidden>
         <h2 id="brief-title">Executive compliance brief</h2>

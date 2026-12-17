@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Case register</title>
   <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/workspace.css">
+  <script src="/workspace.js" defer></script>
   <script src="/language.js" defer></script>
   <script src="/identity.js" defer></script>
   <script src="/deadline-preview.js" defer></script>
@@ -13,8 +15,8 @@
 <body>
   <header class="masthead">
     <div class="wrap masthead-inner">
-      <span>BDA · Compliance prototype</span>
-      <nav class="top-nav" aria-label="Prototype views">
+      <span>BDA</span>
+      <nav class="top-nav" aria-label="Workspace">
         <a href="/" id="review-nav">Review order</a>
         <a href="/register" aria-current="page">Case register</a>
         <a href="/alerts" data-alert-nav>Alerts</a>
@@ -34,6 +36,7 @@
     <section class="panel register-queue" aria-labelledby="queue-title">
       <div class="queue-heading">
         <h2 id="queue-title">Directions</h2>
+        <input id="case-search" type="search" placeholder="Search cases, directions or officers" aria-label="Search cases, directions or officers">
         <label for="filter">Show
           <select id="filter">
             <option value="all">All directions</option>
@@ -56,7 +59,16 @@
     <article class="panel register-detail" id="detail" aria-labelledby="detail-title" hidden>
       <header class="document">
         <div><h2 id="detail-title"></h2><p id="record-state"></p></div>
-        <a id="eoffice" class="source-link" hidden>Download eOffice staging JSON</a>
+        <details id="handoff" hidden>
+          <summary>Export for eOffice or BDA records</summary>
+          <p>Staging JSON only. Downloading does not send or file a document.</p>
+          <div class="actions">
+            <a id="eoffice" class="source-link">Audit package</a>
+            <a data-packet="efile">Create eFile</a>
+            <a data-packet="draft">Draft for approval</a>
+            <a data-packet="legal-record">BDA legal record</a>
+          </div>
+        </details>
         <a id="case-report" class="source-link" hidden>Case compliance report</a>
       </header>
       <div class="register-columns">

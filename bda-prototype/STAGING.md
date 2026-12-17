@@ -2,6 +2,29 @@
 
 Install Python 3.13 and Node.js with npm on Windows. Run from bda-prototype in this release. Use public or synthetic orders for the rehearsal. The listener is loopback-only. Keep the database and retained PDFs in a separate state directory when comparing builds.
 
+## Role rehearsal
+
+Run the following in PowerShell after installing the staging dependencies with ./start-staging.ps1 -Test. Choose a unique password of at least 15 characters for each account and enroll each secret separately in an authenticator. The setup command skips enrolled users on rerun. Never put the keys in a screen recording.
+
+    ./.staging-venv/Scripts/python.exe pilot_access.py --db data/rehearsal/pilot.sqlite3 setup-roles
+    ./start-staging.ps1 -StateDirectory data/rehearsal -Port 8781
+
+Use http://127.0.0.1:8781/signin after the OTP changes. This isolated register is for sample orders only.
+
+* mock-legal verifies directions and dates, assigns an officer, records the legal decision and exports packets.
+* mock-engineering and mock-land see only their individually assigned work. Choose the matching wing during assignment.
+* mock-commissioner sees aggregate risks and dates. The overview polls every 30 seconds when visible and idle with the brief closed.
+
+The Calendar menu shows verified dates within each role's scope. Legal review dates are available to the reviewer. The authenticated server launcher rejects external model processing. This local Windows rehearsal provides no cloud residency or contract certification.
+
+## Staging gateway
+
+Run integrations.py with the staging Python and --db data/rehearsal/pilot.sqlite3. The default is a local JSON preview. Treat exported packets as sensitive. Use --kind efile, --kind draft or --kind legal-record with --direction ID. Use --kind notices for current unacknowledged SMS and email reminders and overdue escalations. The authenticated reviewer can also download document packets in the register.
+
+The vendor-neutral bda.bridge.v1 payload needs an approved intermediary. Before enabling delivery, map createEFile and draftForApproval to the issued eOffice contract and resolve the existing file number from the case and direction. Map upsertLegalRecord to BDA identifiers. Map deadlineNotice recipients to verified phone and email directories. Validate authentication, callback receipts, retention, region and template approvals in the agency sandbox. Native NAPIX compatibility and two-way synchronization are unverified.
+
+Only after approval configure BDA_EOFFICE_URL and BDA_EOFFICE_TOKEN, BDA_RECORDS_URL and BDA_RECORDS_TOKEN, or BDA_NOTICES_URL and BDA_NOTICES_TOKEN in the operator process. Use an India-only HTTPS gateway with redirects disabled. Never commit credentials. The privileged operator can append --deliver for one submission or --kind notices --deliver --watch for a one-minute loop. The gateway must deduplicate Idempotency-Key across retries. A 2xx response records gateway acceptance locally. Confirm actual filing or delivery separately with the recipient system. No gateway is enabled on startup.
+
 ## Launch and test
 
 1. Run start-staging.ps1 -Test, then start-staging.ps1 -Port 8780.

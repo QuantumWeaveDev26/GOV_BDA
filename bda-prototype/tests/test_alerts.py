@@ -17,6 +17,7 @@ from pilot_metrics import snapshot
 from register import IST, SCHEMA, Register, RegisterError
 from server import ReviewServer
 from staging_delivery import capture
+from integrations import deliver, handoff, notices, send
 
 
 TODAY = date(2026, 12, 10)
@@ -46,6 +47,47 @@ class AlertTests(unittest.TestCase):
             action=action, actor="test-reviewer", note="Synthetic review event",
             version=self.register.get(record)["version"], **fields,
         ))
+
+    def test_staging_bridge_scopes_retries_and_suppresses_acknowledged_notices(self):
+        record = self.direction("2026-12-09")
+        packets = list(notices(self.register, TODAY))
+        self.assertEqual(4, len(packets))
+        self.assertEqual({"officer-one", "legal-cell"}, {p["payload"]["recipient"] for p in packets})
+        self.assertNotIn("Test case", str(packets))
+        with patch("integrations.send", side_effect=[OSError(), None, None, None]):
+            self.assertEqual({"accepted": 3, "failed": 1}, deliver(self.register, packets))
+        with patch("integrations.send") as gateway:
+            self.assertEqual(1, deliver(self.register, notices(self.register, TODAY))["accepted"])
+            gateway.assert_called_once_with(packets[0])
+        self.alerts.acknowledge(self.alerts.list(OFFICER, TODAY)[0]["id"], OFFICER, TODAY)
+        self.assertEqual(2, len(list(notices(self.register, TODAY))))
+        row = self.register.get(record)
+        self.assertNotIn("direction", handoff(row, "efile")["payload"])
+        self.assertEqual("Take synthetic action", handoff(row, "draft")["payload"]["direction"])
+        self.assertEqual("open", handoff(row, "legal-record")["payload"]["status"])
+
+    def test_calendar_respects_scope_and_closed_directions(self):
+        from oversight import dashboard
+        record = self.direction("2026-12-11")
+        expected = [{"kind": "compliance", "date": "2026-12-11", "count": 1}]
+        self.assertEqual(expected, dashboard(self.register, OFFICER, {}, TODAY)["calendar"])
+        self.assertEqual([], dashboard(self.register, OTHER, {}, TODAY)["calendar"])
+        self.event(record, "complete", evidence_reference="Synthetic proof")
+        self.assertEqual([], dashboard(self.register, REVIEWER, {}, TODAY)["calendar"])
+
+    def test_bridge_fails_closed_and_sends_idempotency_key(self):
+        packet = handoff(self.register.get(self.direction("2026-12-11")), "draft")
+        with patch.dict("os.environ", {"BDA_EOFFICE_URL": "http://invalid.example", "BDA_EOFFICE_TOKEN": "test"}):
+            with self.assertRaises(ValueError):
+                send(packet)
+        with patch.dict("os.environ", {"BDA_EOFFICE_URL": "https://gateway.invalid", "BDA_EOFFICE_TOKEN": "test"}):
+            with patch("integrations.build_opener") as opener:
+                client = opener.return_value
+                client.open.return_value.__enter__.return_value.status = 202
+                send(packet)
+                request = client.open.call_args.args[0]
+                self.assertEqual(packet["idempotencyKey"], request.get_header("Idempotency-key"))
+                self.assertEqual("POST", request.get_method())
 
     def test_sandbox_delivery_is_idempotent_and_ignores_replaced_notices(self):
         record = self.direction("2026-12-12")

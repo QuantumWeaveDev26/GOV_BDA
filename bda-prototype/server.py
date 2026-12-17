@@ -44,6 +44,8 @@ STATIC = {
     "/alerts": ("web/alerts.html", "text/html; charset=utf-8"),
     "/oversight": ("web/oversight.html", "text/html; charset=utf-8"),
     "/signin": ("web/signin.html", "text/html; charset=utf-8"),
+    "/workspace.css": ("web/workspace.css", "text/css; charset=utf-8"),
+    "/workspace.js": ("web/workspace.js", "text/javascript; charset=utf-8"),
     "/styles.css": ("web/styles.css", "text/css; charset=utf-8"),
     "/review.js": ("web/review.js", "text/javascript; charset=utf-8"),
     "/register.js": ("web/register.js", "text/javascript; charset=utf-8"),
@@ -157,11 +159,16 @@ class ReviewHandler(BaseHTTPRequestHandler):
         report_path = REPORT_PATH.fullmatch(self.path)
         path, _, query = self.path.partition("?")
         try:
-            export = re.fullmatch(r"/api/eoffice/([1-9][0-9]{0,17})", self.path)
+            export = re.fullmatch(r"/api/eoffice/([1-9][0-9]{0,17})(?:/(efile|draft|legal-record))?", self.path)
             if export:
                 if not self.require_account(reviewer=True):
                     raise RegisterError("Pilot sign-in required.", status=403)
                 record = self.server.register.get(int(export.group(1)))
+                if export.group(2):
+                    from integrations import handoff
+                    kind = export.group(2)
+                    self.json(200, handoff(record, kind), (("Content-Disposition", f'attachment; filename="BDA-{kind}.json"'),))
+                    return
                 from datetime import datetime
                 from register import IST
                 from oversight import case_age
@@ -577,6 +584,8 @@ def main():
     storage.add_argument("--register-db", type=Path, help="SQLite path for a local demo register.")
     storage.add_argument("--pilot-db", type=Path, nargs="?", const=DEFAULT_PILOT_DB, help="Enable local sign-in using a separate SQLite pilot database.")
     args = parser.parse_args()
+    if args.pilot_db and args.ai_model:
+        parser.error("External model processing is disabled for the authenticated pilot.")
     if args.check_openai and not args.ai_model:
         parser.error("Use --check-openai with --ai-model.")
     try:

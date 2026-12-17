@@ -108,6 +108,14 @@ def dashboard(register, account, query, today=None):
     }[role]
     return {
         "as_of": today.isoformat(), "scope": scope, "filters": options, "selected": filters,
+        "calendar": [{"date": day, "count": count, "kind": kind}
+                     for kind, counts in (
+                         ("compliance", Counter(row["due_date"] for row in rows
+                                                if row["due_state"] != "closed" and row["due_date"])),
+                         ("legal", Counter(row["legal_review"]["review_by"] for row in rows
+                                           if row["due_state"] != "closed" and row.get("legal_review")
+                                           and row["legal_review"].get("review_by"))))
+                     for day, count in sorted(counts.items())],
         "totals": totals(rows),
         "by_wing": sorted(group(rows, "wing"), key=lambda item: (-item["overdue"], -item["open"], item["group"])),
         "by_risk": sorted(group(rows, "risk_level"), key=lambda item: risk_order.index(item["group"])),

@@ -25,6 +25,22 @@ TEST_PASSWORD = "synthetic browser test password"
 
 class PilotSessionTests(unittest.TestCase):
     @unittest.skipUnless(sys.platform == "win32", "Windows protected MFA key storage")
+    def test_role_setup_is_resumable(self):
+        import pyotp
+        from pilot_access import setup_roles
+        with tempfile.TemporaryDirectory() as directory:
+            accounts = PilotAccounts(Path(directory) / "roles.db")
+            keys = [pyotp.random_base32() for _ in range(4)]
+            answers = [value for key in keys for value in (TEST_PASSWORD, TEST_PASSWORD, pyotp.TOTP(key).at(1800000000))]
+            with patch("time.time", return_value=1800000000), patch("builtins.print"), \
+                    patch("pyotp.random_base32", side_effect=keys), patch("getpass.getpass", side_effect=answers):
+                setup_roles(accounts)
+                setup_roles(accounts)
+            self.assertEqual(["mock-engineering", "mock-land"], accounts.officers())
+            self.assertEqual("commissioner", accounts.get("mock-commissioner")["role"])
+            self.assertEqual("reviewer", accounts.get("mock-legal")["role"])
+
+    @unittest.skipUnless(sys.platform == "win32", "Windows protected MFA key storage")
     def test_mfa_required_and_replay_rejected(self):
         import pyotp
         with tempfile.TemporaryDirectory() as directory:

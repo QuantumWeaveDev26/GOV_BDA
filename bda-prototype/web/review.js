@@ -298,6 +298,7 @@ async function analyze(file, name, intake = null) {
 
     if (originalUrl) URL.revokeObjectURL(originalUrl);
     originalUrl = URL.createObjectURL(new Blob([file], { type: 'application/pdf' }));
+    byId('recent').hidden = true;
     report = payload;
     report.intake = intake ?? {source: byId('intake-source').value, reference: byId('intake-ref').value.trim()};
     byId('previous').hidden = !report.review_history?.length;

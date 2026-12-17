@@ -1,6 +1,16 @@
 (() => {
   const kannadaLabels = new Map(Object.entries({
-    'BDA · Compliance prototype': 'ಬಿಡಿಎ · ಅನುಪಾಲನೆ ಮಾದರಿ',
+    'Court order review': 'ನ್ಯಾಯಾಲಯದ ಆದೇಶ ಪರಿಶೀಲನೆ',
+    'Calendar': 'ಕ್ಯಾಲೆಂಡರ್',
+    'Choose PDFs': 'ಪಿಡಿಎಫ್ ಆಯ್ಕೆಮಾಡಿ',
+    'Calendar': 'ಕ್ಯಾಲೆಂಡರ್',
+    'Court compliance': 'ನ್ಯಾಯಾಲಯದ ಆದೇಶ ಪಾಲನೆ',
+    'Advanced OCR settings': 'ಸುಧಾರಿತ OCR ಸೆಟ್ಟಿಂಗ್‌ಗಳು',
+    'Authenticator code (MFA accounts)': 'ದೃಢೀಕರಣ ಕೋಡ್ (MFA ಖಾತೆಗಳು)',
+    'Document settings': 'ದಾಖಲೆ ಸೆಟ್ಟಿಂಗ್‌ಗಳು',
+    'Order source': 'ಆದೇಶದ ಮೂಲ',
+    'Reference number': 'ಉಲ್ಲೇಖ ಸಂಖ್ಯೆ',
+    'Enter your BDA account and authenticator code.': 'ನಿಮ್ಮ ಬಿಡಿಎ ಖಾತೆ ಮತ್ತು ದೃಢೀಕರಣ ಕೋಡ್ ನಮೂದಿಸಿ.',
     'Pilot sign-in': 'ಪ್ರಾಯೋಗಿಕ ವ್ಯವಸ್ಥೆಗೆ ಪ್ರವೇಶ',
     'Use the account created for this local pilot.': 'ಈ ಪ್ರಾಯೋಗಿಕ ವ್ಯವಸ್ಥೆಗಾಗಿ ರಚಿಸಿದ ಖಾತೆಯನ್ನು ಬಳಸಿ.',
     'Username': 'ಬಳಕೆದಾರರ ಹೆಸರು',
@@ -34,7 +44,7 @@
   let language = localStorage.getItem('bda-language');
   const languageToggle = document.createElement('button');
   languageToggle.type = 'button';
-  document.querySelector('.masthead-inner').append(languageToggle);
+  document.querySelector('.utilities').prepend(languageToggle);
 
   const labels = [];
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);

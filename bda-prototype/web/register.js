@@ -71,7 +71,9 @@ function listed() {
 }
 
 function renderList() {
-  const rows = listed();
+  const query = byId('case-search').value.trim().toLowerCase();
+  const rows = listed().filter(item => [item.case_reference, item.direction, item.officer, item.layout_name, item.wing]
+    .some(value => value?.toLowerCase().includes(query)));
   const entries = rows.map(item => {
     const row = element('tr');
     const caseCell = element('td');
@@ -259,7 +261,10 @@ function renderAdvocateAccess(grants) {
 function renderDetail(record) {
   selected = record;
   const advocate = account?.role === 'panel_advocate';
-  byId('eoffice').hidden = account?.role !== 'reviewer';
+  for (const a of document.querySelectorAll('[data-packet]')) {
+    a.href = '/api/eoffice/' + record.id + '/' + a.dataset.packet;
+  }
+  byId('handoff').hidden = account?.role !== 'reviewer';
   byId('eoffice').href = '/api/eoffice/' + record.id;
   const caseReport = byId('case-report');
   caseReport.hidden = Boolean(account && account.role !== 'reviewer');
@@ -572,6 +577,7 @@ byId('priority-review-form').addEventListener('submit', async event => {
     button.disabled = false;
   }
 });
+byId('case-search').addEventListener('input', renderList);
 byId('filter').addEventListener('change', renderList);
 byId('action').addEventListener('change', actionFields);
 byId('new-date').addEventListener('input', () => {

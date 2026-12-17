@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Court order review</title>
   <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/workspace.css">
+  <script src="/workspace.js" defer></script>
   <script src="/language.js" defer></script>
   <script src="/identity.js" defer></script>
   <script src="/deadline-preview.js" defer></script>
@@ -13,8 +15,8 @@
 <body>
   <header class="masthead">
     <div class="wrap masthead-inner">
-      <span>BDA · Compliance prototype</span>
-      <nav class="top-nav" aria-label="Prototype views">
+      <span>BDA</span>
+      <nav class="top-nav" aria-label="Workspace">
         <a href="/" id="review-nav" aria-current="page">Review order</a>
         <a href="/register">Case register</a>
         <a href="/alerts">Alerts</a>
@@ -26,7 +28,7 @@
   <main class="wrap">
     <section class="intro" aria-labelledby="page-title">
       <h1 id="page-title">Court order review</h1>
-      <p>Extract possible directions and deadline wording, then verify each item against the order.</p>
+      <p>Upload an order to identify directions, property details and deadlines for verification.</p>
     </section>
     <p id="identity-status" role="status"></p>
 
@@ -60,14 +62,27 @@
       <div id="court-results" class="actions"></div>
     </details>
     <section class="upload panel" aria-labelledby="upload-title">
-      <div>
-        <h2 id="upload-title">Open an order</h2>
-        <p>Use a public or approved anonymized PDF, up to 20 MB and 100 pages.</p>
-        <label><input id="local-ocr" type="checkbox" checked> Local English and Kannada OCR for scanned pages</label>
-        <label><input id="full-ocr" type="checkbox"> Read every page as an image, including pages with embedded text</label>
-        <label>Read a specific page as an image <input id="local-page" type="number" min="1" max="100"></label>
-        <label>Source <select id="intake-source"><option value="upload">PDF upload</option><option value="certified">Certified copy</option><option value="court">High Court export</option><option value="ecourts">eCourts export</option><option value="eoffice">eOffice export</option></select></label>
-        <label>Receipt or source reference <input id="intake-ref" maxlength="200"></label>
+      <div class="drop" id="drop">
+        <div id="paper-art" aria-hidden="true"></div>
+        <h2 id="upload-title">Drop court orders here</h2>
+        <p>English or Kannada PDFs · 20 MB and 100 pages per file</p>
+        <button id="choose" class="primary" type="button">Choose PDFs</button>
+        <input id="upload" multiple type="file" accept="application/pdf,.pdf" hidden>
+        <button id="sample" type="button">Try sample order</button>
+      </div>
+      <div class="settings">
+        <h2>Document settings</h2>
+        <label>Order source
+          <select id="intake-source"><option value="upload">PDF upload</option><option value="certified">Certified copy</option><option value="court">High Court export</option><option value="ecourts">eCourts export</option><option value="eoffice">eOffice export</option></select>
+        </label>
+        <label>Reference number <small>(optional)</small>
+          <input id="intake-ref" type="text" placeholder="Receipt or file number" maxlength="200">
+        </label>
+        <label class="check"><input id="local-ocr" type="checkbox" checked> Read scanned pages with local OCR</label>
+        <details><summary>Advanced OCR settings</summary>
+          <label class="check"><input id="full-ocr" type="checkbox"> Read every page as an image</label>
+          <label>Specific page <input id="local-page" type="number" min="1" max="100"></label>
+        </details>
         <div id="openai-option" class="openai-option" hidden>
           <label><input id="use-openai" type="checkbox" aria-describedby="openai-description"> Use OpenAI for this order</label>
           <p id="openai-description">Sends extracted text and selected PDF page images to OpenAI. Use public or synthetic orders.</p>
@@ -78,11 +93,10 @@
           </div>
         </div>
       </div>
-      <div class="actions">
-        <button id="choose" class="primary" type="button">Choose PDF</button>
-        <input id="upload" multiple type="file" accept="application/pdf,.pdf" hidden>
-        <button id="sample" type="button">Try sample order</button>
-      </div>
+    </section>
+    <section id="recent" class="panel" hidden>
+      <div class="queue-heading"><h2>Recent directions</h2><a href="/register">View register →</a></div>
+      <div id="recent-items"></div>
     </section>
     <details id="previous" hidden><summary>Previous reviews for this PDF</summary><ol id="previous-list"></ol></details>
     <div id="batch" class="actions"></div>

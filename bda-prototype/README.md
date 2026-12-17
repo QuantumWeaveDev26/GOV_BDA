@@ -1,5 +1,7 @@
 # BDA court order review prototype
 
+See the [role rehearsal and staging gateway guide](STAGING.md) for MFA setup, the calendar, reviewer exports and reminder delivery. Authenticated pilot runs use local processing only. Optional external model examples apply only to isolated public or synthetic demos.
+
 For the current Windows staging build, use [the staging runbook](STAGING.md) and [rehearsal results](STAGING-VERIFICATION.md). The demo modes below have separate storage and authentication settings.
 
 Open [the local review app](http://127.0.0.1:8765/) and choose a public or approved anonymized PDF. **Try sample order** opens a synthetic two-page order with four candidate directions, a dated requirement, event-based periods and a direction with no time limit.

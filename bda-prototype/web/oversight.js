@@ -43,8 +43,9 @@ function breakdown(title, groupLabel, rows, labels = {}, columns = summaries) {
   return section;
 }
 
-function render(data) {
-  byId('scope').textContent = `${data.scope} · As of ${data.as_of} IST`;
+function render(data, refresh = false) {
+  const updated = new Date().toLocaleTimeString('en-IN', {timeZone:'Asia/Kolkata'});
+  byId('scope').textContent = `${data.scope} · Updated ${data.as_of} at ${updated} IST`;
   for (const select of filters.querySelectorAll('select')) {
     const options = data.filters[select.name];
     const entries = Array.isArray(options) ? options.map(value => [value, value]) : Object.entries(options);
@@ -56,6 +57,18 @@ function render(data) {
     card.append(element('dt', label), element('dd', data.totals[key], `timing-${key}`));
     return card;
   }));
+  const chart = byId('risk-chart');
+  chart.hidden = !data.totals.open;
+  chart.replaceChildren(element('h2', 'Contempt risk across open directions'));
+  for (const level of ['critical', 'high', 'medium', 'low']) {
+    const count = data.by_risk.find(row => row.group === level)?.open ?? 0;
+    const row = element('label', data.filters.risk_level[level], 'bar-' + level);
+    const bar = element('progress');
+    bar.max = data.totals.open || 1;
+    bar.value = count;
+    row.append(bar, element('strong', count));
+    chart.append(row);
+  }
   byId('empty').hidden = data.totals.total > 0;
   byId('breakdowns').replaceChildren(...(data.totals.total ? [
     breakdown('By wing', 'Wing', data.by_wing),
@@ -102,7 +115,7 @@ function render(data) {
   const role = sessionIdentity?.account?.role;
   byId('executive-brief').hidden = role === 'panel_advocate';
   byId('brief-ai-option').hidden = !sessionIdentity?.ai_brief_available;
-  byId('brief-output').hidden = true;
+  if (!refresh) byId('brief-output').hidden = true;
   byId('brief-status').textContent = '';
   byId('overview').hidden = false;
 }
@@ -143,16 +156,16 @@ async function generateBrief() {
   }
 }
 
-async function loadOverview() {
+async function loadOverview(refresh = false) {
   const version = ++requestVersion;
   const params = new URLSearchParams(new FormData(filters));
-  status.textContent = 'Loading compliance overview…';
+  if (!refresh) status.textContent = 'Loading compliance overview…';
   try {
     const response = await fetch(`/api/oversight?${params}`);
     const data = await response.json();
     if (!response.ok) throw new Error(data.error);
     if (version === requestVersion) {
-      render(data);
+      render(data, refresh);
       status.textContent = '';
     }
   } catch (error) {
@@ -160,7 +173,10 @@ async function loadOverview() {
   }
 }
 
-filters.addEventListener('change', loadOverview);
+filters.addEventListener('change', () => loadOverview());
+setInterval(() => {
+  if (!document.hidden && !filters.contains(document.activeElement) && byId('brief-output').hidden) loadOverview(true);
+}, 30000);
 byId('generate-brief').addEventListener('click', generateBrief);
 window.bdaIdentity.then(identity => {
   sessionIdentity = identity;
