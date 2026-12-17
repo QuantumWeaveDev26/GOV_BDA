@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Case register</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/identity.js" defer></script>
+  <script src="/deadline-preview.js" defer></script>
+  <script src="/register.js" defer></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="wrap masthead-inner">
+      <span>BDA · Compliance prototype</span>
+      <nav class="top-nav" aria-label="Prototype views">
+        <a href="/" id="review-nav">Review order</a>
+        <a href="/register" aria-current="page">Case register</a>
+        <a href="/alerts" data-alert-nav>Alerts</a>
+        <a href="/oversight">Compliance overview</a>
+        <span id="identity-panel" class="account-panel" hidden><span id="account-label"></span><button id="sign-out" type="button">Sign out</button></span>
+      </nav>
+    </div>
+  </header>
+  <main class="wrap">
+    <section class="intro" aria-labelledby="page-title">
+      <h1 id="page-title">Case register</h1>
+      <p>Track verified directions, officer assignments and action taken. Deadline labels use India Standard Time.</p>
+    </section>
+    <p id="identity-status" role="status"></p>
+
+    <p id="status" class="status" role="status"></p>
+    <section class="panel register-queue" aria-labelledby="queue-title">
+      <div class="queue-heading">
+        <h2 id="queue-title">Directions</h2>
+        <label for="filter">Show
+          <select id="filter">
+            <option value="all">All directions</option>
+            <option value="upcoming">Overdue or due within 7 days</option>
+            <option value="unconfirmed">Date unconfirmed</option>
+            <option value="legal-pending" id="legal-pending-filter" hidden>Legal decision pending</option>
+            <option value="closed">Closed</option>
+          </select>
+        </label>
+      </div>
+      <div class="table-scroll" id="table-container" hidden>
+        <table>
+          <thead><tr><th scope="col">Case and direction</th><th scope="col">Wing and officer</th><th scope="col">Due date</th><th scope="col">Status</th></tr></thead>
+          <tbody id="queue"></tbody>
+        </table>
+      </div>
+      <p id="list-empty" class="muted queue-empty" hidden></p>
+    </section>
+
+    <article class="panel register-detail" id="detail" aria-labelledby="detail-title" hidden>
+      <header class="document">
+        <div><h2 id="detail-title"></h2><p id="record-state"></p></div>
+        <a id="case-report" class="source-link" hidden>Case compliance report</a>
+      </header>
+      <div class="register-columns">
+        <div>
+          <h3>Verified direction</h3>
+          <p id="direction" class="direction"></p>
+          <dl id="metadata" class="metadata"></dl>
+          <h3>Source excerpts</h3>
+          <p id="document-name" class="muted"></p>
+          <div id="sources" class="sources"></div>
+        </div>
+        <div id="record-actions">
+          <h3>Record an action</h3>
+          <p id="actor-note" class="muted">Names in the demo are entered by the operator.</p>
+          <form id="event-form">
+            <label for="action">Action</label>
+            <select id="action" name="action" required></select>
+            <label for="actor">Recorded by</label>
+            <input id="actor" name="actor" type="text" maxlength="120" data-account-name required>
+            <div id="assignment-fields" class="fields" hidden>
+              <div><label for="new-wing">Responsible wing</label><input id="new-wing" name="wing" type="text" maxlength="120"></div>
+              <div><label for="new-officer">Assigned officer</label><input id="new-officer" name="officer" type="text" maxlength="120" list="officer-options"><datalist id="officer-options" data-officer-list></datalist></div>
+            </div>
+            <div id="deadline-fields" class="fields" hidden>
+              <div><label for="new-date">Verified due date</label><input id="new-date" name="verified_due_date" type="date"></div>
+              <div><label for="new-basis">Deadline basis or reason unconfirmed</label><input id="new-basis" name="deadline_basis" type="text" maxlength="600"></div>
+            </div>
+            <div id="classification-fields" class="fields" hidden>
+              <div><label for="new-type">Direction type</label><select id="new-type" name="direction_type" data-direction-types><option value="unclassified">Unclassified</option></select></div>
+              <div><label for="new-filed-date">Verified case filing date, if known</label><input id="new-filed-date" name="case_filed_date" type="date"></div>
+              <div data-layout-field hidden><label for="new-layout-name">Verified layout name, if known</label><input id="new-layout-name" name="layout_name" type="text" maxlength="120" disabled></div>
+            </div>
+            <fieldset id="legal-review-fields" hidden disabled>
+              <legend>Legal Cell decision</legend>
+              <label for="legal-review-choice">Decision</label>
+              <select id="legal-review-choice" name="legal_review_choice" required></select>
+              <label for="legal-review-by">Verified legal review or limitation date, if known</label>
+              <input id="legal-review-by" name="legal_review_by" type="date">
+              <p class="muted">Use the date verified by the Legal Cell. The court compliance date is recorded under Update verified deadline.</p>
+            </fieldset>
+            <fieldset id="deadline-preview" class="date-preview" hidden>
+              <legend>Project a date</legend>
+              <label for="preview-wording">Wording from the order</label>
+              <select id="preview-wording" data-wording></select>
+              <div data-trigger-group hidden>
+                <p class="muted" data-trigger-context hidden></p>
+                <label for="preview-trigger">Verified starting event date</label>
+                <input id="preview-trigger" type="date" data-trigger-date>
+              </div>
+              <p class="muted">Calendar arithmetic only. Check the order and counting rules before saving.</p>
+              <div class="actions"><button type="button" data-preview>Preview date</button><button type="button" data-apply hidden>Use projected date</button></div>
+              <p data-result role="status"></p>
+            </fieldset>
+            <label for="action-note">Action note</label>
+            <textarea id="action-note" name="note" rows="3" maxlength="3000" required></textarea>
+            <label for="action-evidence">Supporting reference</label>
+            <input id="action-evidence" name="evidence_reference" type="text" maxlength="500" placeholder="Memo number, revised order or completion record">
+            <div class="actions"><button class="primary" type="submit">Save action</button><span id="action-status" role="status"></span></div>
+          </form>
+          <p id="closed-message" class="muted" hidden></p>
+        </div>
+      </div>
+      <section id="priority-review" class="history" aria-labelledby="priority-review-title" hidden>
+        <h3 id="priority-review-title">Review priority</h3>
+        <p class="muted">OpenAI can suggest which verified factor to check first when the register also has an active contempt link.</p>
+        <form id="priority-review-form" class="case-link-form">
+          <label class="comparison-consent"><input type="checkbox" id="priority-review-confirm" required> This record is public or synthetic. Share the verified deadline status and existence of a contempt link with OpenAI.</label>
+          <button type="submit">Explain review priority</button>
+        </form>
+        <p id="priority-review-status" role="status"></p>
+        <ul id="priority-review-basis" class="case-links"></ul>
+      </section>
+      <section id="related-cases" class="history" aria-labelledby="related-title" hidden>
+        <h3 id="related-title">Related cases</h3>
+        <p class="muted">Verify the related case number against an order, docket or Legal Cell reference before linking it.</p>
+        <ul id="case-links" class="case-links"></ul>
+        <p id="no-case-links" class="muted">No related cases have been verified.</p>
+        <div class="register-columns">
+          <form id="case-link-form" class="case-link-form">
+            <h4>Verify a link</h4>
+            <label for="related-number">Related case number</label>
+            <input id="related-number" name="related_case_reference" type="text" maxlength="120" required>
+            <label for="related-kind">Relationship</label>
+            <select id="related-kind" name="kind" required>
+              <option value="">Choose the verified relationship</option>
+              <option value="pending">Related pending case</option>
+              <option value="contempt">Contempt petition</option>
+            </select>
+            <label for="related-source">Supporting reference</label>
+            <input id="related-source" name="evidence_reference" type="text" maxlength="500" required>
+            <label for="link-reviewer">Verified by</label>
+            <input id="link-reviewer" name="actor" type="text" maxlength="120" data-account-name required>
+            <button type="submit" class="primary">Verify case link</button>
+          </form>
+          <form id="withdraw-link-form" class="case-link-form" hidden>
+            <h4>Withdraw a link</h4>
+            <label for="link-selection">Current case link</label>
+            <select id="link-selection" name="link_id" required></select>
+            <label for="link-reason">Reason for withdrawal</label>
+            <input id="link-reason" name="reason" type="text" maxlength="600" required>
+            <label for="link-withdrawn-by">Withdrawn by</label>
+            <input id="link-withdrawn-by" name="actor" type="text" maxlength="120" data-account-name required>
+            <button type="submit">Withdraw case link</button>
+          </form>
+        </div>
+        <p id="related-status" role="status"></p>
+        <section id="case-comparison" class="history" aria-labelledby="compare-title" hidden>
+          <h4 id="compare-title">Compare cases with OpenAI</h4>
+          <form id="compare-form" class="case-link-form">
+            <label for="comparison-cases">Select up to four case records</label>
+            <select id="comparison-cases" multiple size="5" required></select>
+            <label class="comparison-consent"><input type="checkbox" id="comparison-confirm" required> All excerpts from these records are public or synthetic. Send the selected case numbers and excerpts to OpenAI.</label>
+            <button type="submit">Find possible links</button>
+          </form>
+          <p id="comparison-status" role="status"></p>
+          <ul id="comparison-results" class="case-links"></ul>
+        </section>
+      </section>
+      <section id="advocate-access" class="history" aria-labelledby="advocate-title" hidden>
+        <h3 id="advocate-title">Panel advocate access</h3>
+        <p class="muted">An assignment allows the advocate to read directions under this case number.</p>
+        <ul id="advocate-grants" class="case-links"></ul>
+        <p id="no-advocate-grants" class="muted">No assignments recorded.</p>
+        <div class="register-columns">
+          <form id="grant-advocate-form" class="case-link-form" hidden>
+            <h4>Grant case access</h4>
+            <label for="grant-advocate">Panel advocate</label>
+            <select id="grant-advocate" name="advocate" required></select>
+            <label for="grant-reference">Appointment or authorization reference</label>
+            <input id="grant-reference" name="reference" type="text" maxlength="500" required>
+            <button type="submit" class="primary">Grant access</button>
+          </form>
+          <form id="revoke-advocate-form" class="case-link-form" hidden>
+            <h4>Revoke case access</h4>
+            <label for="revoke-advocate">Assigned advocate</label>
+            <select id="revoke-advocate" name="grant_id" required></select>
+            <label for="revocation-reason">Reason for revoking access</label>
+            <input id="revocation-reason" name="reason" type="text" maxlength="600" required>
+            <button type="submit">Revoke access</button>
+          </form>
+        </div>
+        <p id="advocate-status" role="status"></p>
+      </section>
+      <section id="action-history" class="history" aria-labelledby="history-title">
+        <h3 id="history-title">Action history</h3>
+        <ol id="history"></ol>
+      </section>
+      <section id="record-alerts" class="history" aria-labelledby="alert-history-title">
+        <h3 id="alert-history-title">Deadline notices</h3>
+        <p id="no-alert-history" class="muted" hidden>No notices have been generated.</p>
+        <ol id="alert-history"></ol>
+      </section>
+    </article>
+  </main>
+</body>
+</html>

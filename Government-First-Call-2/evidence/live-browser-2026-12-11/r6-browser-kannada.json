@@ -1,0 +1,127 @@
+{
+  "schema_version": 1,
+  "document_sha256": "f3c320cfc98295876e7f3e73f2bbc3017171c9448a859d011e9a8e868a68fb54",
+  "page_count": 5,
+  "ocr_pages": [],
+  "openai_transcribed_pages": [
+    5
+  ],
+  "warnings": [
+    "Discarded 2 AI suggestions that could not be verified against the selected source text."
+  ],
+  "ai_extraction": {
+    "status": "completed",
+    "model": "gpt-5.4-mini"
+  },
+  "case_metadata": {
+    "primary_case_reference": null,
+    "primary_layout_name": null,
+    "primary_property_reference": null,
+    "case_references": [],
+    "neutral_citations": [],
+    "order_dates": [],
+    "survey_numbers": [],
+    "site_numbers": [],
+    "layout_names": [],
+    "requires_reviewer_confirmation": true
+  },
+  "candidates": [
+    {
+      "id": "D01",
+      "direction": "420ರ ಆದಿಯಾಗಿ, ಅಪರಾಧಕ್ಕೆ ಮೆಲ್ನವಿದಾರ-ಅರೋಪಿ-ರೇಹಾಬ್ ಜೈನ್ ವಿರುದ್ಧದ ಕ್ರಿಮಿನಲ್ ವಂಕಡಮಗಳನ್ನು ಈ ಮೂಲತ ರದುಪಡಿಸಿತಲಾಗಿದೆ.ಆದಾಗ್ಯೂ, ಇಬ್ಸಿಯ ಸರ್ಕಸ್ 420ರ ಆದಿಯಾಗಿ, ಅಪರಾಧದ ಕ್ರಿಮಿನಲ್ ವಂಕಡಮಗಳನ್ನು ಮಾತ್ರ ರದ್ದುಪಡಿಸಿತಲಾಗಿದೆ ಮತ್ತು ಸ್ವಪರಾಧಿಗಳಾಗಿದ.ಅರೋಪಿ ರೇಹಾಬ್ ಜೈನ್ ಮಾಡಿದ ಯಾಪ್ರತೆ ಅಪರಾಧ (ಗುಳ) ಇದರಿಂದ ಅಪರಾಧಿಗೂ ಅಲ್ಲಿ, ಎಂದು ಸ್ವಪರಾಧಿಗಳಾಗಿದ.ಪುಸ್ತಕದಲ್ಲಿ ಮನವೈ ಇಬ್ಸಿಯ ಸರ್ಕಸ್ 420ರ ಆದಿಯಾಗಿ ಅಪರಾಧಕ್ಕೆ, ಮಾತ್ರ ಸಿವಿಟವಾಗಿದ್ದು, ಅದರದೇ ಪ್ರಸಕ್ತತೆಗೆ ಆರಿಯೋ ಮೆಲೆ ಇಬ್ಸಿಯ ಸರ್ಕಸ್ 420ರ ಆದಿಯಾಗಿ, ಮಾತ್ರ ಆರೋಪಪಟ್ಟಿಗೆ ಸಲ್ಲಿಸಿತಲಾಗಿದೆ.",
+      "actor_mention": null,
+      "bda_mentioned": false,
+      "conditional": false,
+      "quoted_context": false,
+      "earlier_order_context": false,
+      "deadlines": [],
+      "sources": [
+        {
+          "page": 5,
+          "excerpt": "420ರ ಆದಿಯಾಗಿ, ಅಪರಾಧಕ್ಕೆ ಮೆಲ್ನವಿದಾರ-ಅರೋಪಿ-ರೇಹಾಬ್ ಜೈನ್ ವಿರುದ್ಧದ ಕ್ರಿಮಿನಲ್ ವಂಕಡಮಗಳನ್ನು ಈ ಮೂಲತ ರದುಪಡಿಸಿತಲಾಗಿದೆ.ಆದಾಗ್ಯೂ, ಇಬ್ಸಿಯ ಸರ್ಕಸ್ 420ರ ಆದಿಯಾಗಿ, ಅಪರಾಧದ ಕ್ರಿಮಿನಲ್ ವಂಕಡಮಗಳನ್ನು ಮಾತ್ರ ರದ್ದುಪಡಿಸಿತಲಾಗಿದೆ ಮತ್ತು ಸ್ವಪರಾಧಿಗಳಾಗಿದ.ಅರೋಪಿ ರೇಹಾಬ್ ಜೈನ್ ಮಾಡಿದ ಯಾಪ್ರತೆ ಅಪರಾಧ (ಗುಳ) ಇದರಿಂದ ಅಪರಾಧಿಗೂ ಅಲ್ಲಿ, ಎಂದು ಸ್ವಪರಾಧಿಗಳಾಗಿದ.ಪುಸ್ತಕದಲ್ಲಿ ಮನವೈ ಇಬ್ಸಿಯ ಸರ್ಕಸ್ 420ರ ಆದಿಯಾಗಿ ಅಪರಾಧಕ್ಕೆ, ಮಾತ್ರ ಸಿವಿಟವಾಗಿದ್ದು, ಅದರದೇ ಪ್ರಸಕ್ತತೆಗೆ ಆರಿಯೋ ಮೆಲೆ ಇಬ್ಸಿಯ ಸರ್ಕಸ್ 420ರ ಆದಿಯಾಗಿ, ಮಾತ್ರ ಆರೋಪಪಟ್ಟಿಗೆ ಸಲ್ಲಿಸಿತಲಾಗಿದೆ.",
+          "method": "openai_ocr",
+          "transcription_model": "gpt-5.4-mini"
+        }
+      ],
+      "review_required": true,
+      "model_suggestion": {
+        "model": "gpt-5.4-mini",
+        "context": "operative"
+      },
+      "routing_suggestion": {
+        "suggested_wing": "Legal Cell",
+        "wing_evidence": "No specific wing keyword detected; Legal Cell review required",
+        "suggested_direction_type": "unclassified",
+        "suggested_direction_label": "Unclassified",
+        "type_evidence": null,
+        "requires_reviewer_confirmation": true
+      },
+      "review": null
+    },
+    {
+      "id": "D02",
+      "direction": "ಪುಸ್ತಕದಿಗೆ ಮನವಯನ್ನು ಮೇಳಿನ್ ಮುಟ್ಟಿಗೆ ಅನುಮತಿಸಲಾಗಿದ.",
+      "actor_mention": null,
+      "bda_mentioned": false,
+      "conditional": false,
+      "quoted_context": false,
+      "earlier_order_context": false,
+      "deadlines": [],
+      "sources": [
+        {
+          "page": 5,
+          "excerpt": "ಪುಸ್ತಕದಿಗೆ ಮನವಯನ್ನು ಮೇಳಿನ್ ಮುಟ್ಟಿಗೆ ಅನುಮತಿಸಲಾಗಿದ.",
+          "method": "openai_ocr",
+          "transcription_model": "gpt-5.4-mini"
+        }
+      ],
+      "review_required": true,
+      "model_suggestion": {
+        "model": "gpt-5.4-mini",
+        "context": "operative"
+      },
+      "routing_suggestion": {
+        "suggested_wing": "Legal Cell",
+        "wing_evidence": "No specific wing keyword detected; Legal Cell review required",
+        "suggested_direction_type": "unclassified",
+        "suggested_direction_label": "Unclassified",
+        "type_evidence": null,
+        "requires_reviewer_confirmation": true
+      },
+      "review": null
+    },
+    {
+      "id": "D03",
+      "direction": "ನಿಧಿ ಜೈನ್ ಅಪೀಲಾನು ಭಾರಃ: ಅನುಮತಿಸಿತವಾಗಿದೆ.",
+      "actor_mention": null,
+      "bda_mentioned": false,
+      "conditional": false,
+      "quoted_context": false,
+      "earlier_order_context": false,
+      "deadlines": [],
+      "sources": [
+        {
+          "page": 5,
+          "excerpt": "ನಿಧಿ ಜೈನ್ ಅಪೀಲಾನು ಭಾರಃ: ಅನುಮತಿಸಿತವಾಗಿದೆ.",
+          "method": "openai_ocr",
+          "transcription_model": "gpt-5.4-mini"
+        }
+      ],
+      "review_required": true,
+      "model_suggestion": {
+        "model": "gpt-5.4-mini",
+        "context": "operative"
+      },
+      "routing_suggestion": {
+        "suggested_wing": "Legal Cell",
+        "wing_evidence": "No specific wing keyword detected; Legal Cell review required",
+        "suggested_direction_type": "unclassified",
+        "suggested_direction_label": "Unclassified",
+        "type_evidence": null,
+        "requires_reviewer_confirmation": true
+      },
+      "review": null
+    }
+  ],
+  "document_name": "2022_3_558_562_KAN.pdf"
+}

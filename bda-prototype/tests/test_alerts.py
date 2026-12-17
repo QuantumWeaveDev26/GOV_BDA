@@ -1,0 +1,255 @@
+import sqlite3
+import sys
+import tempfile
+import threading
+import unittest
+from contextlib import closing
+from datetime import date, datetime, timedelta
+from pathlib import Path
+from unittest.mock import patch
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+from deadline_alerts import DeadlineAlerts
+from pilot_access import PilotAccounts
+from pilot_metrics import snapshot
+from register import IST, SCHEMA, Register, RegisterError
+from server import ReviewServer
+
+
+TODAY = date(2026, 12, 10)
+OFFICER = {"role": "officer", "username": "officer-one"}
+OTHER = {"role": "officer", "username": "officer-two"}
+REVIEWER = {"role": "reviewer", "username": "test-reviewer"}
+
+
+class AlertTests(unittest.TestCase):
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        self.addCleanup(self.directory.cleanup)
+        self.path = Path(self.directory.name) / "register.sqlite3"
+        self.register = Register(self.path)
+        self.alerts = DeadlineAlerts(self.register)
+
+    def direction(self, due_date):
+        return self.register.add({
+            "decision": "verified", "document_name": "synthetic.pdf", "case_reference": "Test case",
+            "verified_direction": "Take synthetic action", "reviewer": "test-reviewer",
+            "wing": "Test Legal", "officer": "officer-one", "verified_due_date": due_date,
+            "deadline_basis": "Synthetic date basis",
+        }, "test-digest", {"sources": [{"page": 1, "excerpt": "Test source"}]})[0]
+
+    def event(self, record, action, **fields):
+        return self.register.record_event(record, dict(
+            action=action, actor="test-reviewer", note="Synthetic review event",
+            version=self.register.get(record)["version"], **fields,
+        ))
+
+    def test_unconfirmed_or_distant_dates_generate_no_notices(self):
+        record = self.direction(None)
+        self.assertEqual([], self.alerts.list(None, TODAY))
+
+        distant = (TODAY + timedelta(days=8)).isoformat()
+        self.event(record, "deadline", verified_due_date=distant, deadline_basis="Verified future date")
+        self.assertEqual([], self.alerts.list(None, TODAY))
+        self.assertEqual("due_soon", self.alerts.list(OFFICER, TODAY + timedelta(days=1))[0]["phase"])
+
+    def test_phases_are_idempotent_and_overdue_escalates_to_reviewers(self):
+        self.direction("2026-12-17")
+        first, = self.alerts.list(OFFICER, TODAY)
+        self.assertEqual("due_soon", first["phase"])
+        self.assertEqual(first, self.alerts.list(OFFICER, TODAY)[0])
+        self.assertEqual([], self.alerts.list(REVIEWER, TODAY))
+        due, = self.alerts.list(OFFICER, date(2026, 12, 17))
+        self.assertEqual("due_today", due["phase"])
+        self.assertEqual([], self.alerts.list(REVIEWER, date(2026, 12, 17)))
+        with self.assertRaisesRegex(RegisterError, "unavailable"):
+            self.alerts.acknowledge(first["id"], OFFICER, date(2026, 12, 17))
+        tomorrow = date(2026, 12, 18)
+        officer_alert, = self.alerts.list(OFFICER, tomorrow)
+        reviewer_alert, = self.alerts.list(REVIEWER, tomorrow)
+        self.assertEqual("overdue", officer_alert["phase"])
+        self.assertEqual("reviewer", reviewer_alert["audience"])
+        self.assertEqual([], self.alerts.list(OTHER, tomorrow))
+        for wrong_account in (OTHER, REVIEWER):
+            with self.assertRaisesRegex(RegisterError, "unavailable"):
+                self.alerts.acknowledge(officer_alert["id"], wrong_account, tomorrow)
+        result = self.alerts.acknowledge(officer_alert["id"], OFFICER, tomorrow)
+        self.assertEqual("officer-one", result["acknowledged_by"])
+        self.assertEqual(result, self.alerts.acknowledge(officer_alert["id"], OFFICER, tomorrow))
+        self.assertEqual(4, len(self.register.get(1)["deadline_alerts"]))
+        self.assertEqual(3, len(self.register.get(1, "officer-one")["deadline_alerts"]))
+
+    def test_changes_retire_old_alerts_and_reopening_creates_a_new_cycle(self):
+        direction_id = self.direction("2026-12-12")
+        original, = self.alerts.list(OFFICER, TODAY)
+        self.event(direction_id, "deadline", verified_due_date="2026-12-12", deadline_basis="Basis wording corrected")
+        self.assertEqual(original["id"], self.alerts.list(OFFICER, TODAY)[0]["id"])
+        self.event(direction_id, "assign", wing="Test Engineering", officer="officer-two")
+        self.assertEqual([], self.alerts.list(OFFICER, TODAY))
+        assigned, = self.alerts.list(OTHER, TODAY)
+        self.assertNotEqual(original["id"], assigned["id"])
+        with self.assertRaisesRegex(RegisterError, "unavailable"):
+            self.alerts.acknowledge(original["id"], OFFICER, TODAY)
+
+        self.event(direction_id, "deadline", verified_due_date="2026-12-13", deadline_basis="New court direction")
+        amended, = self.alerts.list(OTHER, TODAY)
+        self.assertNotEqual(assigned["id"], amended["id"])
+        self.assertEqual("2026-12-13", amended["due_date"])
+        self.event(direction_id, "complete", evidence_reference="SYNTHETIC-MEMO")
+        self.assertEqual([], self.alerts.list(None, TODAY))
+        self.event(direction_id, "reopen")
+        reopened, = self.alerts.list(OTHER, TODAY)
+        self.assertNotEqual(amended["id"], reopened["id"])
+
+    def test_legal_review_notices_have_independent_dates_and_acknowledgments(self):
+        record = self.direction("2026-12-09")
+        compliance, = self.alerts.list(REVIEWER, TODAY)
+        self.event(record, "legal_review", legal_review_choice="pending",
+                   legal_review_by="2026-12-14", evidence_reference="Verified synthetic checkpoint")
+        escalation, legal = self.alerts.list(REVIEWER, TODAY)
+        self.assertEqual(compliance, escalation)
+        self.assertEqual(("legal_review", "due_soon", "2026-12-14"), (legal["kind"], legal["phase"], legal["due_date"]))
+        self.assertEqual([escalation, legal], self.alerts.list(REVIEWER, TODAY))
+        self.assertEqual([], [item for item in self.alerts.list(OFFICER, TODAY) if item.get("kind") == "legal_review"])
+        with self.assertRaisesRegex(RegisterError, "unavailable"):
+            self.alerts.acknowledge(legal["id"], OFFICER, TODAY, legal_review=True)
+        acknowledged = self.alerts.acknowledge(legal["id"], REVIEWER, TODAY, legal_review=True)
+        self.assertEqual("test-reviewer", acknowledged["acknowledged_by"])
+        self.assertEqual(acknowledged, self.alerts.acknowledge(legal["id"], REVIEWER, TODAY, legal_review=True))
+        self.assertEqual(escalation, self.alerts.list(REVIEWER, TODAY)[0])
+
+        self.event(record, "legal_review", legal_review_choice="appeal",
+                   legal_review_by="2026-12-10", evidence_reference="Verified revised synthetic checkpoint")
+        with self.assertRaisesRegex(RegisterError, "unavailable"):
+            self.alerts.acknowledge(legal["id"], REVIEWER, TODAY, legal_review=True)
+        _, revised = self.alerts.list(REVIEWER, TODAY)
+        self.assertEqual(("due_today", None), (revised["phase"], revised["acknowledged_by"]))
+        self.event(record, "complete", evidence_reference="Synthetic completion memo")
+        self.assertEqual([], self.alerts.list(REVIEWER, TODAY))
+        self.event(record, "reopen")
+        _, reopened = self.alerts.list(REVIEWER, TODAY)
+        self.assertNotEqual(revised["id"], reopened["id"])
+        history = self.register.get(record)["deadline_alerts"]
+        self.assertTrue(any(item.get("kind") == "legal_review" and item["acknowledged_by"] == "test-reviewer" for item in history))
+
+    def test_legal_review_table_preserves_preexisting_compliance_acknowledgment(self):
+        earlier = Path(self.directory.name) / "pre-legal-notices.sqlite3"
+        start = SCHEMA.index("CREATE TABLE IF NOT EXISTS legal_review_alerts")
+        end = SCHEMA.index("CREATE TABLE IF NOT EXISTS case_links", start)
+        with closing(sqlite3.connect(earlier)) as db, db:
+            db.executescript(SCHEMA[:start] + SCHEMA[end:])
+            db.execute("""
+                INSERT INTO directions(source_key, document_sha256, document_name, source_json, case_reference,
+                    case_key, property_reference, direction, reviewer, review_note, wing, officer, due_date,
+                    deadline_basis, status, created_at, updated_at)
+                VALUES ('old-notice', 'synthetic', 'test.pdf', '{}', 'Old case', 'old case', '', 'Test direction',
+                    'reviewer', '', 'Test Legal', 'officer-one', '2026-12-09', 'Test date', 'open', 'test', 'test')
+            """)
+            db.execute("""
+                INSERT INTO deadline_alerts(id, direction_id, cycle, phase, audience, due_date, created_at,
+                    acknowledged_at, acknowledged_by)
+                VALUES (19, 1, 1, 'overdue', 'reviewer', '2026-12-09', 'test', '2026-12-10', 'earlier-reviewer')
+            """)
+        reopened = Register(earlier)
+        compliance, = DeadlineAlerts(reopened).list(REVIEWER, TODAY)
+        self.assertEqual((19, "earlier-reviewer"), (compliance["id"], compliance["acknowledged_by"]))
+        self.assertEqual([], [item for item in reopened.get(1)["deadline_alerts"] if item.get("kind") == "legal_review"])
+
+    def test_schema_addition_preserves_an_older_register(self):
+        old_path = Path(self.directory.name) / "older.sqlite3"
+        db = sqlite3.connect(old_path)
+        try:
+            old_schema = SCHEMA.split("CREATE TABLE IF NOT EXISTS deadline_alerts")[0]
+            for column in ("    alert_cycle INTEGER NOT NULL DEFAULT 1,\n", "    deadline_calculation_json TEXT,\n",
+                           "    case_filed_date TEXT,\n", "    direction_type TEXT NOT NULL DEFAULT 'unclassified',\n",
+                           "    case_key TEXT NOT NULL,\n", "    layout_name TEXT,\n"):
+                old_schema = old_schema.replace(column, "")
+            db.executescript(old_schema)
+            db.execute("""
+                INSERT INTO directions(source_key, document_sha256, document_name, source_json,
+                    case_reference, property_reference, direction, reviewer, review_note, wing,
+                    officer, due_date, deadline_basis, status, created_at, updated_at)
+                VALUES ('old', 'test', 'test.pdf', '{}', 'old case', '', 'test direction', 'reviewer', '',
+                    'wing', 'officer-one', '2026-12-10', 'test basis', 'open', 'test', 'test')
+            """)
+            db.commit()
+        finally:
+            db.close()
+        updated = Register(old_path)
+        self.assertEqual("old case", updated.get(1)["case_reference"])
+        self.assertIsNone(updated.get(1)["deadline_calculation"])
+        self.assertIsNone(updated.get(1)["case_filed_date"])
+        self.assertEqual("unclassified", updated.get(1)["direction_type"])
+        self.assertIsNone(updated.get(1)["layout_name"])
+        linked = updated.update_case_link(1, {
+            "action": "verify", "actor": "test-reviewer", "related_case_reference": "CCC 42/2026",
+            "kind": "contempt", "evidence_reference": "Synthetic docket",
+        })
+        self.assertEqual("CCC 42/2026", linked["case_links"][0]["related_case_reference"])
+        self.assertEqual("due_today", DeadlineAlerts(updated).list(OFFICER, TODAY)[0]["phase"])
+
+    def test_background_server_scan_writes_notices_without_opening_the_inbox(self):
+        direction = self.direction(datetime.now(IST).date().isoformat())
+        server = ReviewServer(("127.0.0.1", 0), self.register)
+        scanned = threading.Event()
+        actual_scan = server.alerts.scan
+
+        def observe_scan():
+            actual_scan()
+            scanned.set()
+
+        server.alerts.scan = observe_scan
+        worker = threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True)
+        worker.start()
+        try:
+            self.assertTrue(scanned.wait(3))
+            notice, = self.register.get(direction)["deadline_alerts"]
+            self.assertEqual("due_today", notice["phase"])
+            self.assertEqual("officer-one", notice["recipient"])
+        finally:
+            server.shutdown()
+            worker.join(timeout=5)
+            server.server_close()
+
+    def test_pilot_snapshot_counts_verified_dates_current_notice_cycles_and_activity(self):
+        path = Path(self.directory.name) / "pilot-metrics.sqlite3"
+        accounts = PilotAccounts(path)
+        accounts.add("test-reviewer", "reviewer", "Synthetic test password")
+        accounts.add("officer-one", "officer", "Synthetic test password")
+        accounts.add("officer-two", "officer", "Synthetic test password")
+        self.register = Register(path)
+        self.alerts = DeadlineAlerts(self.register)
+        with patch("register.timestamp", return_value="2026-12-08T18:00:00.000+00:00"):
+            first = self.direction("2026-12-17")
+            second, _ = self.register.add({
+                "decision": "verified", "document_name": "synthetic.pdf", "case_reference": "Another test case",
+                "verified_direction": "Take a second synthetic action", "reviewer": "test-reviewer",
+                "wing": "Test Planning", "officer": "officer-two", "verified_due_date": "2026-12-08",
+                "deadline_basis": "Synthetic date basis",
+            }, "second-digest", {"sources": [{"page": 1, "excerpt": "Second synthetic source"}]})
+        with patch("deadline_alerts.timestamp", return_value="2026-12-09T18:40:00.000+00:00"):
+            self.alerts.scan(TODAY)
+        with patch("register.timestamp", return_value="2026-12-10T06:00:00.000+00:00"):
+            self.register.record_event(first, {
+                "action": "progress", "actor": "officer-one", "version": 1, "note": "Synthetic progress",
+            }, "officer-one")
+            self.event(first, "deadline", verified_due_date="2026-12-18", deadline_basis="Verified date correction")
+            self.event(second, "legal_review", legal_review_choice="pending", legal_review_by="2026-12-11",
+                       evidence_reference="Synthetic legal review memo")
+        accounts.disable("officer-two")
+
+        before = path.read_bytes()
+        result = snapshot(path, date(2026, 12, 9), now=datetime(2026, 12, 10, 18, tzinfo=IST))
+        self.assertEqual(before, path.read_bytes())
+        self.assertEqual("local_pilot", result["register_mode"])
+        self.assertEqual({"active_directions": 2, "with_verified_due_date": 2, "assigned_with_verified_due_date": 1,
+                          "overdue_directions": 1}, result["deadlines"])
+        self.assertEqual({"active_directions_with_notice": 1, "with_notice_before_due_day": 0,
+                          "median_calendar_days_before_due_day": -2}, result["first_in_app_officer_notice"])
+        self.assertEqual({"actions_recorded": 3, "directions_with_actions": 2, "enabled_reviewers_with_actions": 1,
+                          "enabled_officers_with_actions": 1}, result["activity"])
+        self.assertEqual(["Test Legal", "Test Planning"], [item["wing"] for item in result["by_current_wing"]])
+        self.assertNotIn("officer-one", str(result))
+        self.assertNotIn("Synthetic legal review memo", str(result))

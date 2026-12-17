@@ -1,0 +1,166 @@
+{
+  "bilingual_scan": {
+    "file": "ocr-bilingual.pdf",
+    "sha256": "8058b1334f269f705fe84a85976510d6cdc7ce00775de9112f2172ad91300582",
+    "provenance": "Synthetic image-only English and Kannada order. No actual parties or obligations.",
+    "checks": [
+      {
+        "label": "English scan · BDA direction",
+        "page": 1,
+        "method": "ocr",
+        "actor": "Bangalore Development Authority",
+        "direction": "consider the application",
+        "deadline": "six weeks",
+        "trigger": "receipt of a certified copy",
+        "projection": {"test_trigger_date": "2026-12-10", "expected_date": "2027-01-21"}
+      },
+      {
+        "label": "Kannada scan · BDA direction",
+        "page": 2,
+        "method": "ocr",
+        "actor": "ಪ್ರಾಧಿಕಾರ",
+        "direction": "ಅರ್ಜಿಯನ್ನು ಪರಿಗಣಿಸಬೇಕು",
+        "deadline": "ನಾಲ್ಕು ವಾರಗಳ ಒಳಗೆ",
+        "trigger": "ಸ್ವೀಕರಿಸಿದ",
+        "projection": {"test_trigger_date": "2026-12-10", "expected_date": "2027-01-07"}
+      }
+    ]
+  },
+  "public_order": {
+    "file": "13300.pdf",
+    "sha256": "275e65e4cf6f9918b57546974e13037f73600797e104aa581e192d210c2c3ccf",
+    "provenance": "Public Karnataka High Court order NC 2025:KHC:13300, dated 28 March 2025. Engineering labels manually checked against pages 4 and 5. No independent legal sign-off.",
+    "source": "https://orderlawstorage.blob.core.windows.net/judgements/high_court/year%3D2025/court%3D29_3/bench%3Dkarnataka_bng_old/KAHC010044742025_1_2025-03-28.pdf",
+    "checks": [
+      {
+        "label": "Current BDA representation decision",
+        "page": 4,
+        "method": "text",
+        "actor": "Bangalore Development Authority",
+        "direction": "at Annexure-H",
+        "deadline": "two months",
+        "trigger": "receipt of a copy",
+        "earlier_order_context": false,
+        "projection": {"test_trigger_date": "2026-12-01", "expected_date": "2027-02-01"}
+      },
+      {
+        "label": "Earlier decision period labelled as historical",
+        "page": 4,
+        "method": "text",
+        "actor": "BDA",
+        "direction": "decide on the same",
+        "deadline": "six months",
+        "earlier_order_context": true
+      },
+      {
+        "label": "Temporary restraint ending on the referenced event",
+        "page": 5,
+        "method": "text",
+        "actor": "respondents",
+        "direction": "shall not precipitate",
+        "deadline": "till such time",
+        "deadline_kind": "event"
+      }
+    ]
+  },
+  "adopted_order": {
+    "file": "22406.pdf",
+    "sha256": "bc38821a231f61eccfb04b5f6ef1cb5884e160deb456753be940ef94001485a2",
+    "provenance": "Public Karnataka High Court order NC 2025:KHC:22406, WP 18142/2025. Engineering labels checked against pp. 9–10.",
+    "source": "https://orderlawstorage.blob.core.windows.net/judgements/high_court/year%3D2025/court%3D29_3/bench%3Dkarnataka_bng_old/KAHC010384072025_1_2025-06-26.pdf",
+    "checks": [
+      {
+        "label": "Petitioners may file a representation following receipt of the certified copy",
+        "page": 9,
+        "method": "text",
+        "actor": "petitioners",
+        "direction": "make one more representation",
+        "deadline": "two weeks",
+        "trigger": "receipt of certified copy",
+        "adoption_page": 10,
+        "projection": {"test_trigger_date": "2026-12-01", "expected_date": "2026-12-15"}
+      },
+      {
+        "label": "BDA consideration period begins when the fresh representation is made",
+        "page": 9,
+        "method": "text",
+        "actor": "Bangalore Development Authority",
+        "direction": "shall be considered",
+        "deadline": "four months",
+        "trigger": "thereafter",
+        "trigger_context": "representation is made",
+        "adoption_page": 10,
+        "projection": {"test_trigger_date": "2026-12-01", "expected_date": "2027-04-01"}
+      },
+      {
+        "label": "Coercive-action restraint ends when the representation is considered",
+        "page": 9,
+        "method": "text",
+        "actor": null,
+        "direction": "no coercive steps",
+        "deadline": "consideration of the representation",
+        "deadline_kind": "event",
+        "adoption_page": 10
+      }
+    ]
+  },
+  "quashing_order": {
+    "file": "19388.pdf",
+    "sha256": "9901078c5c412441fe47f3e133fed3c77344218cce4dbedfe960ed2f6c766e02",
+    "provenance": "Public Karnataka High Court judgment NC 2026:KHC:19388-DB, WP 21551/2022. Engineering labels checked against pp. 90–91.",
+    "source": "https://images.assettype.com/barandbench/2026-06-13/92jxmp2z/KN_Prakash_v_State_of_Karnataka.pdf",
+    "expect_no_current_deadlines": true,
+    "checks": [
+      {
+        "label": "Operative quashing without an assigned actor or deadline",
+        "page": 90,
+        "method": "text",
+        "actor": null,
+        "direction": "are quashed",
+        "deadline": null,
+        "earlier_order_context": false
+      }
+    ]
+  },
+  "paired_english": {
+    "file": "2022_3_558_562_EN.pdf",
+    "sha256": "b819be9373dbc722dab11065be57ee6a86b0eec95852bb0c11ecbbccabeae3d7",
+    "provenance": "English report of Rekha Jain v. State of Karnataka, [2022] 3 S.C.R. 558. Engineering labels checked against page 5.",
+    "source": "https://indian-supreme-court-judgments.s3.amazonaws.com/data/pdf/year=2022/english/2022_3_558_562_EN.pdf",
+    "expect_no_current_deadlines": true,
+    "expect_no_bda": true,
+    "checks": [
+      {
+        "label": "Page 5 quashing with the Section 420 reference",
+        "page": 5,
+        "actor": null,
+        "direction": "is hereby quashed",
+        "direction_also_contains": "Section 420",
+        "deadline": null,
+        "earlier_order_context": false,
+        "quoted_context": false
+      }
+    ]
+  },
+  "paired_kannada": {
+    "file": "2022_3_558_562_KAN.pdf",
+    "sha256": "f3c320cfc98295876e7f3e73f2bbc3017171c9448a859d011e9a8e868a68fb54",
+    "provenance": "Kannada report of the same appeal. Preliminary engineering labels checked against the page 5 rendering.",
+    "source": "https://indian-supreme-court-judgments.s3.amazonaws.com/data/pdf/year=2022/regional/2022_3_558_562_KAN.pdf",
+    "expect_no_current_deadlines": true,
+    "expect_no_bda": true,
+    "scan_page": 5,
+    "checks": [
+      {
+        "label": "Kannada page 5 quashing with offence number 420",
+        "page": 5,
+        "actor": null,
+        "direction": "ರದ್ದುಪಡಿಸಲಾಗಿದೆ",
+        "direction_also_contains": "420",
+        "deadline": null,
+        "earlier_order_context": false,
+        "quoted_context": false
+      }
+    ]
+  }
+}

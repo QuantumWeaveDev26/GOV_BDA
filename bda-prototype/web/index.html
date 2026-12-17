@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Court order review</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/identity.js" defer></script>
+  <script src="/deadline-preview.js" defer></script>
+  <script src="/review.js" defer></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="wrap masthead-inner">
+      <span>BDA · Compliance prototype</span>
+      <nav class="top-nav" aria-label="Prototype views">
+        <a href="/" id="review-nav" aria-current="page">Review order</a>
+        <a href="/register">Case register</a>
+        <a href="/alerts">Alerts</a>
+        <a href="/oversight">Compliance overview</a>
+        <span id="identity-panel" class="account-panel" hidden><span id="account-label"></span><button id="sign-out" type="button">Sign out</button></span>
+      </nav>
+    </div>
+  </header>
+  <main class="wrap">
+    <section class="intro" aria-labelledby="page-title">
+      <h1 id="page-title">Court order review</h1>
+      <p>Extract possible directions and deadline wording, then verify each item against the order.</p>
+    </section>
+    <p id="identity-status" role="status"></p>
+
+    <section class="upload panel" aria-labelledby="upload-title">
+      <div>
+        <h2 id="upload-title">Open an order</h2>
+        <p>Use a public or approved anonymized PDF, up to 20 MB and 100 pages.</p>
+        <div id="openai-option" class="openai-option" hidden>
+          <label><input id="use-openai" type="checkbox" aria-describedby="openai-description"> Use OpenAI for this order</label>
+          <p id="openai-description">Sends extracted text and selected PDF page images to OpenAI. Use public or synthetic orders.</p>
+          <div id="scan-page-option" hidden>
+            <label for="scan-page">Page to read from its image (optional)</label>
+            <input id="scan-page" type="number" min="1" max="100" step="1" inputmode="numeric" aria-describedby="scan-page-help" disabled>
+            <p id="scan-page-help">Enter one PDF page number if its text is garbled. Leave blank for automatic scan selection.</p>
+          </div>
+        </div>
+      </div>
+      <div class="actions">
+        <button id="choose" class="primary" type="button">Choose PDF</button>
+        <input id="upload" type="file" accept="application/pdf,.pdf" hidden>
+        <button id="sample" type="button">Try sample order</button>
+      </div>
+    </section>
+    <p id="status" class="status" role="status" aria-live="polite"></p>
+    <div id="error" class="notice error" role="alert" hidden></div>
+
+    <section id="results" class="workspace" aria-labelledby="document-title" hidden>
+      <header class="document">
+        <div>
+          <h2 id="document-title"></h2>
+          <p id="summary"></p>
+        </div>
+        <button id="export" type="button">Export review JSON</button>
+      </header>
+      <ul id="warnings" class="notice" aria-label="Extraction notes" hidden></ul>
+      <section id="case-metadata" class="panel metadata-bar" aria-labelledby="metadata-title" hidden>
+        <div class="metadata-head">
+          <h3 id="metadata-title">Extracted case &amp; property identifiers</h3>
+          <span class="muted">Source-cited suggestions · verify against the original order</span>
+        </div>
+        <dl id="metadata-list" class="metadata-list"></dl>
+      </section>
+      <div class="workspace-grid">
+        <nav class="queue panel" aria-labelledby="queue-title">
+          <h3 id="queue-title">Review queue</h3>
+          <ul id="queue"></ul>
+        </nav>
+        <article class="detail panel" aria-labelledby="detail-title">
+          <div id="empty" hidden>
+            <h3 id="empty-title">Manual review needed</h3>
+            <p>Check the complete order for directions and deadlines.</p>
+            <a id="open-original" target="_blank" rel="noopener" class="source-link">Open original PDF</a>
+          </div>
+          <div id="candidate" hidden>
+            <h3 id="detail-title">Candidate direction</h3>
+            <p class="direction" id="direction"></p>
+            <p id="flags" class="muted"></p>
+            <div id="routing-suggestion" class="triage-box" hidden>
+              <strong id="routing-summary"></strong>
+              <p id="routing-evidence" class="muted"></p>
+            </div>
+            <div class="deadline">
+              <h4>Deadline wording</h4>
+              <ul id="deadlines"></ul>
+            </div>
+            <div class="sources">
+              <h4>Source evidence</h4>
+              <div id="sources"></div>
+            </div>
+            <fieldset id="deadline-preview" class="date-preview" hidden>
+              <legend>Project a date</legend>
+              <label for="preview-wording">Wording from the order</label>
+              <select id="preview-wording" data-wording></select>
+              <div data-trigger-group hidden>
+                <p class="muted" data-trigger-context hidden></p>
+                <label for="preview-trigger">Verified starting event date</label>
+                <input id="preview-trigger" type="date" data-trigger-date>
+              </div>
+              <p class="muted">Calendar arithmetic only. Check the order and counting rules before saving.</p>
+              <div class="actions"><button type="button" data-preview>Preview date</button><button type="button" data-apply hidden>Use projected date</button></div>
+              <p data-result role="status"></p>
+            </fieldset>
+            <form id="review-form">
+              <label for="verified-direction">Reviewed direction</label>
+              <textarea id="verified-direction" rows="3"></textarea>
+              <div id="scan-review" class="openai-option" hidden>
+                <label><input id="verified-scan" type="checkbox"> I checked the direction and deadline wording on the original PDF pages.</label>
+              </div>
+              <div class="fields">
+                <div>
+                  <label for="decision">Review decision</label>
+                  <select id="decision">
+                    <option value="pending">Pending review</option>
+                    <option value="verified">Direction verified</option>
+                    <option value="needs_context">Needs more context</option>
+                    <option value="dismissed">Dismissed</option>
+                  </select>
+                </div>
+                <div>
+                  <label for="verified-date">Verified due date, if known</label>
+                  <input id="verified-date" type="date" min="1900-01-01" max="9999-12-31">
+                </div>
+              </div>
+              <label for="note">Review note</label>
+              <textarea id="note" rows="2" placeholder="Record the date trigger, assumption or correction"></textarea>
+              <div class="actions"><button type="submit" class="primary">Save review</button><span id="review-status" role="status"></span></div>
+            </form>
+            <section id="register-panel" class="register-panel" aria-labelledby="register-title" hidden>
+              <div class="register-panel-head">
+                <div>
+                  <h4 id="register-title">Add to case register</h4>
+                  <p class="muted">The register stores the verified direction, source excerpts and assignment on this computer.</p>
+                </div>
+                <button id="apply-triage" type="button" hidden>Fill suggested case &amp; routing fields</button>
+              </div>
+              <form id="register-form">
+                <div class="fields">
+                  <div><label for="case-reference">Case reference</label><input id="case-reference" name="case_reference" type="text" maxlength="120" required></div>
+                  <div><label for="property-reference">Property reference, if relevant</label><input id="property-reference" name="property_reference" type="text" maxlength="160"></div>
+                  <div data-layout-field hidden><label for="layout-name">Verified layout name, if known</label><input id="layout-name" name="layout_name" type="text" maxlength="120" disabled></div>
+                  <div><label for="reviewer">Reviewer name</label><input id="reviewer" name="reviewer" type="text" maxlength="120" data-account-name required></div>
+                  <div><label for="wing">Responsible wing</label><input id="wing" name="wing" type="text" maxlength="120" required></div>
+                  <div><label for="officer">Assigned officer</label><input id="officer" name="officer" type="text" maxlength="120" list="officer-options" required><datalist id="officer-options" data-officer-list></datalist></div>
+                  <div><label for="registered-type">Direction type</label><select id="registered-type" name="direction_type" data-direction-types><option value="unclassified">Unclassified</option></select></div>
+                  <div><label for="filed-date">Verified case filing date, if known</label><input id="filed-date" name="case_filed_date" type="date"></div>
+                </div>
+                <label for="deadline-basis">Deadline basis or reason unconfirmed</label>
+                <textarea id="deadline-basis" name="deadline_basis" rows="2" maxlength="600" required></textarea>
+                <div class="actions"><button type="submit" class="primary">Register direction</button></div>
+              </form>
+              <p id="register-status" role="status"></p>
+              <a id="register-link" class="source-link" hidden>Open registered direction</a>
+            </section>
+          </div>
+        </article>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

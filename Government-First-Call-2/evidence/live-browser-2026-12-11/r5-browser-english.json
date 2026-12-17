@@ -1,0 +1,163 @@
+{
+  "schema_version": 1,
+  "document_sha256": "b819be9373dbc722dab11065be57ee6a86b0eec95852bb0c11ecbbccabeae3d7",
+  "page_count": 5,
+  "ocr_pages": [],
+  "openai_transcribed_pages": [],
+  "warnings": [
+    "Discarded 1 AI suggestions that could not be verified against the selected source text."
+  ],
+  "ai_extraction": {
+    "status": "completed",
+    "model": "gpt-5.4-mini"
+  },
+  "candidates": [
+    {
+      "id": "D01",
+      "direction": "(Criminal Appeal No. 749 of 2022) MAY 10, 2022 [M. R. SHAH AND B. V. NAGARATHNA, JJ.] Penal Code, 1860: s. 420 – Cheating and dishonestly inducing delivery of property – Necessary ingredient of s. 420 – Held: To make out a case against a person for the offence u/s. 420, there must be a dishonest inducement to deceive a person to deliver any property to any other person – On facts, no allegation at all against accused-appellant of any inducement by her to deceive and to deliver the gold jewellery – Allegations of dishonest inducement and cheating against her husband – Thus, it cannot be said that she has committed any offence u/s. 420 for which she is chargesheeted – Thus, the High Court erred in not quashing the criminal proceedings against appellant – In view thereof, the criminal proceedings against the appellant for the offence u/s. 420 is quashed – Code of Criminal Procedure, 1973 – s. 482.",
+      "actor_mention": null,
+      "bda_mentioned": false,
+      "conditional": false,
+      "quoted_context": false,
+      "earlier_order_context": false,
+      "deadlines": [],
+      "sources": [
+        {
+          "page": 1,
+          "excerpt": "(Criminal Appeal No. 749 of 2022) MAY 10, 2022 [M. R. SHAH AND B. V. NAGARATHNA, JJ.] Penal Code, 1860: s. 420 – Cheating and dishonestly inducing delivery of property – Necessary ingredient of s. 420 – Held: To make out a case against a person for the offence u/s. 420, there must be a dishonest inducement to deceive a person to deliver any property to any other person – On facts, no allegation at all against accused-appellant of any inducement by her to deceive and to deliver the gold jewellery – Allegations of dishonest inducement and cheating against her husband – Thus, it cannot be said that she has committed any offence u/s. 420 for which she is chargesheeted – Thus, the High Court erred in not quashing the criminal proceedings against appellant – In view thereof, the criminal proceedings against the appellant for the offence u/s. 420 is quashed – Code of Criminal Procedure, 1973 – s. 482.",
+          "method": "text"
+        }
+      ],
+      "review_required": true,
+      "review": null
+    },
+    {
+      "id": "D02",
+      "direction": "Therefore, to make out a case against a person for the offence under Section 420 IPC, there must be a dishonest inducement to deceive a person to deliver any property to any other person.",
+      "actor_mention": null,
+      "bda_mentioned": false,
+      "conditional": false,
+      "quoted_context": false,
+      "earlier_order_context": false,
+      "deadlines": [],
+      "sources": [
+        {
+          "page": 1,
+          "excerpt": "Therefore, to make out a case against a person for the offence under Section 420 IPC, there must be a dishonest inducement to deceive a person to deliver any property to any other person.",
+          "method": "text"
+        }
+      ],
+      "review_required": true,
+      "review": null
+    },
+    {
+      "id": "D03",
+      "direction": "There must be a dishonest inducement by the accused.",
+      "actor_mention": null,
+      "bda_mentioned": false,
+      "conditional": false,
+      "quoted_context": false,
+      "earlier_order_context": false,
+      "deadlines": [],
+      "sources": [
+        {
+          "page": 4,
+          "excerpt": "There must be a dishonest inducement by the accused.",
+          "method": "text"
+        }
+      ],
+      "review_required": true,
+      "review": null
+    },
+    {
+      "id": "D04",
+      "direction": "Therefore, to make out a case against a person for the offence under Section 420 of IPC, there must be a dishonest inducement to deceive a person to deliver any property to any other person.",
+      "actor_mention": null,
+      "bda_mentioned": false,
+      "conditional": false,
+      "quoted_context": false,
+      "earlier_order_context": false,
+      "deadlines": [],
+      "sources": [
+        {
+          "page": 4,
+          "excerpt": "Therefore, to make out a case against a person for the offence under Section 420 of IPC, there must be a dishonest inducement to deceive a person to deliver any property to any other person.",
+          "method": "text"
+        }
+      ],
+      "review_required": true,
+      "review": null
+    },
+    {
+      "id": "D05",
+      "direction": "The criminal proceedings against the appellant – accused – Rekha Jain for the offence under Section 420 of IPC is hereby quashed.",
+      "actor_mention": null,
+      "bda_mentioned": false,
+      "conditional": false,
+      "quoted_context": false,
+      "earlier_order_context": false,
+      "deadlines": [],
+      "sources": [
+        {
+          "page": 4,
+          "excerpt": "The criminal proceedings against the",
+          "method": "text"
+        },
+        {
+          "page": 5,
+          "excerpt": "appellant – accused – Rekha Jain for the offence under Section 420 of IPC is hereby quashed.",
+          "method": "text"
+        }
+      ],
+      "review_required": true,
+      "review": null
+    },
+    {
+      "id": "D06",
+      "direction": "In view thereof, the criminal proceedings against the appellant-accused for the offence under Section 420 IPC is quashed. However, it is clarified that what is quashed is the criminal proceedings for the offence under Section 420 IPC only and not for any other offence(s), if any, committed by the accused.",
+      "actor_mention": null,
+      "bda_mentioned": false,
+      "conditional": true,
+      "quoted_context": false,
+      "earlier_order_context": false,
+      "deadlines": [],
+      "sources": [
+        {
+          "page": 2,
+          "excerpt": "In view thereof, the criminal proceedings against the appellant-accused for the offence under Section 420 IPC is quashed. However, it is clarified that what is quashed is the criminal proceedings for the offence under Section 420 IPC only and not for any other offence(s), if any, committed by the accused.",
+          "method": "text"
+        }
+      ],
+      "review_required": true,
+      "model_suggestion": {
+        "model": "gpt-5.4-mini",
+        "context": "operative"
+      },
+      "review": null
+    },
+    {
+      "id": "D07",
+      "direction": "This is a fit case where the High Court could have exercised its powers under Section 482 of Cr.PC and to quash the criminal proceedings against Rekha Jain for the offence under Section 420 of IPC.",
+      "actor_mention": null,
+      "bda_mentioned": false,
+      "conditional": false,
+      "quoted_context": false,
+      "earlier_order_context": false,
+      "deadlines": [],
+      "sources": [
+        {
+          "page": 4,
+          "excerpt": "This is a fit case where the High Court could have exercised its powers under Section 482 of Cr.PC and to quash the criminal proceedings against Rekha Jain for the offence under Section 420 of IPC.",
+          "method": "text"
+        }
+      ],
+      "review_required": true,
+      "model_suggestion": {
+        "model": "gpt-5.4-mini",
+        "context": "operative"
+      },
+      "review": null
+    }
+  ],
+  "document_name": "2022_3_558_562_EN.pdf"
+}

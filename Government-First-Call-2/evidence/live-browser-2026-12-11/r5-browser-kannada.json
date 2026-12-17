@@ -1,0 +1,65 @@
+{
+  "schema_version": 1,
+  "document_sha256": "f3c320cfc98295876e7f3e73f2bbc3017171c9448a859d011e9a8e868a68fb54",
+  "page_count": 5,
+  "ocr_pages": [],
+  "openai_transcribed_pages": [
+    5
+  ],
+  "warnings": [],
+  "ai_extraction": {
+    "status": "completed",
+    "model": "gpt-5.4-mini"
+  },
+  "candidates": [
+    {
+      "id": "D01",
+      "direction": "420ರ ಅಡಿಯಲ್ಲಿ ಅಪರಾಧಕ್ಕೆ ಮೌಲ್ಯನಿರ್ಧಾರ-ಅರೋಪಿ-ರೆಹಬ ಜೈನ್ ವಿರುದ್ಧದ ಕುಳಿತನೊಳ್ ಮೋಕದಮೆಗಳನ್ನೂ ಈ ಮೂಲಕ ರದ್ದುಪಡಿಸಲಾಗಿದದೆ.ಆದಾಗ್ಯೂ, ಎಪಿಸಿಯ ಸಂಕ್ಷನ್ 420ರ ಅಡಿಯಲ್ಲಿ ಅಪರಾಧದ ಖುಲಾಸೆ ಮೋಕದಮೆಗಳನ್ನು ಮಾತ್ರ ರದ್ದುಪಡಿಸಲಾಗಿದದೆ ಮತ್ತು ಆರೋಪಿತ ರೆಹಬ ಜೈನ್ ಮಾಡಿದ ಯಾದದೇ ಅಪರಾಧ (ಗಳು) ಇದರ ಅಪೇಕ್ಷೆಗೆ ಅಲ್ಲಿ ಎಂದು ಸ್ಥಗಿತಪಡಿಸಲಾಗಿದದೆ.ಪ್ರಸ್ತುತಪಡಿ ಮನವಿಯ ಎಪಿಸಿಯ ಸಂಕ್ಷನ್ 420ರ ಅಡಿಯಲ್ಲಿ ಅಪರಾಧಕ್ಕೆ ಮಾತ್ರ ಸೀಮಿತವಾಗಿದೆ, ಏಕೆಂದರೆ ಪ್ರಸ್ತುತಪಡಿ ಆಕೆಯ ಮೇಲೆ ಎಪಿಸಿಯ 420ರ ಅಡಿಯಲ್ಲಿ ಮಾತ್ರ ಆರೋಪಪತ್ರ, ಸಲ್ಲಿಸಲಾಗಿದೆ.",
+      "actor_mention": "ಅರೋಪಿ-ರೆಹಬ ಜೈನ್",
+      "bda_mentioned": false,
+      "conditional": false,
+      "quoted_context": false,
+      "earlier_order_context": false,
+      "deadlines": [],
+      "sources": [
+        {
+          "page": 5,
+          "excerpt": "420ರ ಅಡಿಯಲ್ಲಿ ಅಪರಾಧಕ್ಕೆ ಮೌಲ್ಯನಿರ್ಧಾರ-ಅರೋಪಿ-ರೆಹಬ ಜೈನ್ ವಿರುದ್ಧದ ಕುಳಿತನೊಳ್ ಮೋಕದಮೆಗಳನ್ನೂ ಈ ಮೂಲಕ ರದ್ದುಪಡಿಸಲಾಗಿದದೆ.ಆದಾಗ್ಯೂ, ಎಪಿಸಿಯ ಸಂಕ್ಷನ್ 420ರ ಅಡಿಯಲ್ಲಿ ಅಪರಾಧದ ಖುಲಾಸೆ ಮೋಕದಮೆಗಳನ್ನು ಮಾತ್ರ ರದ್ದುಪಡಿಸಲಾಗಿದದೆ ಮತ್ತು ಆರೋಪಿತ ರೆಹಬ ಜೈನ್ ಮಾಡಿದ ಯಾದದೇ ಅಪರಾಧ (ಗಳು) ಇದರ ಅಪೇಕ್ಷೆಗೆ ಅಲ್ಲಿ ಎಂದು ಸ್ಥಗಿತಪಡಿಸಲಾಗಿದದೆ.ಪ್ರಸ್ತುತಪಡಿ ಮನವಿಯ ಎಪಿಸಿಯ ಸಂಕ್ಷನ್ 420ರ ಅಡಿಯಲ್ಲಿ ಅಪರಾಧಕ್ಕೆ ಮಾತ್ರ ಸೀಮಿತವಾಗಿದೆ, ಏಕೆಂದರೆ ಪ್ರಸ್ತುತಪಡಿ ಆಕೆಯ ಮೇಲೆ ಎಪಿಸಿಯ 420ರ ಅಡಿಯಲ್ಲಿ ಮಾತ್ರ ಆರೋಪಪತ್ರ, ಸಲ್ಲಿಸಲಾಗಿದೆ.",
+          "method": "openai_ocr",
+          "transcription_model": "gpt-5.4-mini"
+        }
+      ],
+      "review_required": true,
+      "model_suggestion": {
+        "model": "gpt-5.4-mini",
+        "context": "operative"
+      },
+      "review": null
+    },
+    {
+      "id": "D02",
+      "direction": "ಪ್ರಸ್ತುತಪಡಿಸಿ ಮನವಿಯನ್ನು ಮೇಲಿನ ಮಟ್ಟಿಗೆ ಅನುಮತಿಸಲಾಗಿದದೆ.",
+      "actor_mention": null,
+      "bda_mentioned": false,
+      "conditional": false,
+      "quoted_context": false,
+      "earlier_order_context": false,
+      "deadlines": [],
+      "sources": [
+        {
+          "page": 5,
+          "excerpt": "ಪ್ರಸ್ತುತಪಡಿಸಿ ಮನವಿಯನ್ನು ಮೇಲಿನ ಮಟ್ಟಿಗೆ ಅನುಮತಿಸಲಾಗಿದದೆ.",
+          "method": "openai_ocr",
+          "transcription_model": "gpt-5.4-mini"
+        }
+      ],
+      "review_required": true,
+      "model_suggestion": {
+        "model": "gpt-5.4-mini",
+        "context": "operative"
+      },
+      "review": null
+    }
+  ],
+  "document_name": "2022_3_558_562_KAN.pdf"
+}

@@ -1,0 +1,433 @@
+"""Loopback-only review prototype. Uploaded PDFs are processed in memory."""
+
+import argparse
+import json
+import logging
+import re
+import secrets
+import socket
+import sqlite3
+from contextlib import closing
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from time import monotonic
+from urllib.parse import parse_qs
+
+from ai_extraction import DEFAULT_MODEL, ModelError, OpenAIModel
+from case_comparison import compare_cases
+from case_report import render_report
+from deadline_alerts import DeadlineAlerts
+from deadline_calculation import approved_projection, project
+from executive_brief import generate_executive_brief
+from extraction import MAX_BYTES, OrderError, extract_order
+from oversight import dashboard
+from priority_review import review_priority
+from pilot_access import DEFAULT_PILOT_DB, OVERSIGHT_ROLES, PilotAccounts, PilotSessions, cookie_token, has_pilot_accounts, session_cookie
+from register import DIRECTION_TYPES, LEGAL_REVIEW_CHOICES, Register, RegisterError, evidence_token, verify_evidence
+
+
+ROOT = Path(__file__).resolve().parent
+REGISTER_PATH = "/api/register"
+RECORD_PATH = re.compile(r"/api/register/([1-9][0-9]{0,17})(/events|/deadline-preview|/case-links|/case-comparison|/priority-review|/advocate-access)?")
+REPORT_PATH = re.compile(r"/register/([1-9][0-9]{0,17})/report")
+ALERT_PATH = "/api/alerts"
+ALERT_ACK_PATH = re.compile(r"/api/alerts/(?:(legal-review)/)?([1-9][0-9]{0,17})/acknowledge")
+ALERT_SCAN_SECONDS = 30
+MAX_JSON_BYTES = 256 * 1024
+STATIC = {
+    "/": ("web/index.html", "text/html; charset=utf-8"),
+    "/register": ("web/register.html", "text/html; charset=utf-8"),
+    "/alerts": ("web/alerts.html", "text/html; charset=utf-8"),
+    "/oversight": ("web/oversight.html", "text/html; charset=utf-8"),
+    "/signin": ("web/signin.html", "text/html; charset=utf-8"),
+    "/styles.css": ("web/styles.css", "text/css; charset=utf-8"),
+    "/review.js": ("web/review.js", "text/javascript; charset=utf-8"),
+    "/register.js": ("web/register.js", "text/javascript; charset=utf-8"),
+    "/case-report.js": ("web/case-report.js", "text/javascript; charset=utf-8"),
+    "/deadline-preview.js": ("web/deadline-preview.js", "text/javascript; charset=utf-8"),
+    "/alerts.js": ("web/alerts.js", "text/javascript; charset=utf-8"),
+    "/oversight.js": ("web/oversight.js", "text/javascript; charset=utf-8"),
+    "/identity.js": ("web/identity.js", "text/javascript; charset=utf-8"),
+    "/signin.js": ("web/signin.js", "text/javascript; charset=utf-8"),
+    "/sample.pdf": ("fixtures/sample-order.pdf", "application/pdf"),
+}
+
+
+class ReviewServer(ThreadingHTTPServer):
+    def __init__(self, address, register, *, pilot=None, model=None):
+        self.register = register
+        self.alerts = DeadlineAlerts(register)
+        self.next_alert_scan = 0
+        self.model = model
+        self.pilot = pilot
+        with closing(register.connect()) as db:
+            if pilot is None and has_pilot_accounts(db):
+                raise RegisterError("Open this database in authenticated pilot mode.")
+        if pilot and pilot.accounts.path.resolve() != register.path.resolve():
+            raise RegisterError("Pilot accounts and records must use the same database.")
+        self.evidence_secret = secrets.token_bytes(32)
+        super().__init__(address, ReviewHandler)
+
+    def service_actions(self):
+        now = monotonic()
+        if now >= self.next_alert_scan:
+            self.next_alert_scan = now + ALERT_SCAN_SECONDS
+            try:
+                self.alerts.scan()
+            except sqlite3.OperationalError:
+                logging.getLogger(__name__).warning("The local deadline alert scan could not run. It will retry.")
+
+
+class ReviewHandler(BaseHTTPRequestHandler):
+    def setup(self):
+        super().setup()
+        self.connection.settimeout(30)
+
+    def valid_host(self):
+        port = self.server.server_port
+        return self.headers.get("Host") in {f"127.0.0.1:{port}", f"localhost:{port}"}
+
+    def respond(self, status, body, content_type, headers=()):
+        self.send_response(status)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("Content-Security-Policy", "default-src 'self'; frame-src blob:; object-src 'none'; base-uri 'none'")
+        for name, value in headers:
+            self.send_header(name, value)
+        self.end_headers()
+        self.wfile.write(body)
+
+    def json(self, status, body, headers=()):
+        self.respond(status, json.dumps(body, ensure_ascii=False).encode("utf-8"), "application/json; charset=utf-8", headers)
+
+    def redirect(self, path):
+        self.respond(303, b"", "text/plain", (("Location", path),))
+
+    def token(self):
+        return cookie_token(self.headers.get("Cookie"))
+
+    def require_account(self, *, reviewer=False, case_access=False):
+        if not self.server.pilot:
+            return None
+        account = self.server.pilot.account(self.token())
+        if not account:
+            raise RegisterError("Sign in to the local pilot.", status=401)
+        if reviewer and account["role"] != "reviewer":
+            raise RegisterError("This action requires a reviewer account.", status=403)
+        if case_access and account["role"] in OVERSIGHT_ROLES:
+            raise RegisterError("This account can access the aggregate dashboard.", status=403)
+        return account
+
+    @staticmethod
+    def officer_scope(account):
+        return account["username"] if account and account["role"] == "officer" else None
+
+    def record_scope(self, account):
+        return {"officer": self.officer_scope(account),
+                "advocate": account["username"] if account and account["role"] == "panel_advocate" else None}
+
+    def require_alert_account(self):
+        account = self.require_account(case_access=True)
+        if account and account["role"] == "panel_advocate":
+            raise RegisterError("Panel advocate access is limited to assigned cases.", status=403)
+        return account
+
+    def require_active_officer(self, username):
+        if not isinstance(username, str) or username not in self.server.pilot.accounts.officers():
+            raise RegisterError("Assign the direction to an active officer account.")
+
+    def do_GET(self):
+        if not self.valid_host():
+            self.json(403, {"error": "Open this prototype using its local address."})
+            return
+        record_path = RECORD_PATH.fullmatch(self.path)
+        report_path = REPORT_PATH.fullmatch(self.path)
+        path, _, query = self.path.partition("?")
+        try:
+            if report_path:
+                account = self.require_account(reviewer=True)
+                report = render_report(self.server.register, int(report_path.group(1)), account)
+                self.respond(200, report.encode("utf-8"), "text/html; charset=utf-8")
+                return
+            if self.path == "/api/session":
+                account = self.require_account()
+                accounts = self.server.pilot.accounts if account and account["role"] == "reviewer" else None
+                ai_available = self.server.model is not None and (not account or bool(accounts))
+                ai_brief_available = self.server.model is not None and (
+                    not account or account["role"] in {"reviewer", "commissioner", "wing_head"}
+                )
+                self.json(200, {"mode": "pilot" if account else "demo", "account": account,
+                                "officers": accounts.officers() if accounts else [],
+                                "advocates": accounts.advocates() if accounts else [], "direction_types": DIRECTION_TYPES,
+                                "legal_review_choices": LEGAL_REVIEW_CHOICES if not account or accounts else {},
+                                "ai_available": ai_available, "priority_review_available": ai_available,
+                                "ai_brief_available": ai_brief_available,
+                                "verified_layouts_available": True})
+                return
+            if self.path == REGISTER_PATH:
+                account = self.require_account(case_access=True)
+                review_access = account is None or account["role"] == "reviewer"
+                self.json(200, {"directions": self.server.register.list(
+                    **self.record_scope(account), include_legal_review=review_access,
+                )})
+                return
+            if self.path == ALERT_PATH:
+                account = self.require_alert_account()
+                self.json(200, {"alerts": self.server.alerts.list(account)})
+                return
+            if record_path and not record_path.group(2):
+                account = self.require_account(case_access=True)
+                self.json(200, self.server.register.get(int(record_path.group(1)), **self.record_scope(account)))
+                return
+            if path == "/api/oversight":
+                account = self.require_account()
+                try:
+                    filters = parse_qs(query, keep_blank_values=True, max_num_fields=5)
+                except ValueError as exc:
+                    raise RegisterError("Choose no more than five dashboard filters.", status=400) from exc
+                self.json(200, dashboard(self.server.register, account, filters))
+                return
+            if self.server.pilot and self.path in {"/", "/register", "/alerts", "/oversight", "/signin", "/sample.pdf"}:
+                account = self.server.pilot.account(self.token())
+                if self.path == "/signin" and account:
+                    self.redirect("/oversight" if account["role"] in OVERSIGHT_ROLES else "/register")
+                    return
+                if self.path != "/signin" and not account:
+                    self.redirect("/signin")
+                    return
+                if self.path in {"/", "/register", "/alerts"} and account["role"] in OVERSIGHT_ROLES:
+                    self.redirect("/oversight")
+                    return
+                if self.path == "/" and account["role"] == "officer":
+                    self.redirect("/register")
+                    return
+                if self.path in {"/", "/alerts"} and account["role"] == "panel_advocate":
+                    self.redirect("/register")
+                    return
+                if self.path == "/sample.pdf" and account["role"] != "reviewer":
+                    raise RegisterError("This action requires a reviewer account.", status=403)
+            elif self.path == "/signin":
+                self.redirect("/")
+                return
+        except RegisterError as exc:
+            self.json(exc.status, {"error": str(exc)})
+            return
+        except sqlite3.OperationalError:
+            self.json(503, {"error": "The local case register is temporarily unavailable."})
+            return
+        resource = STATIC.get(self.path)
+        if resource is None:
+            self.json(404, {"error": "Page not found."})
+            return
+        filename, content_type = resource
+        self.respond(200, (ROOT / filename).read_bytes(), content_type)
+
+    def do_POST(self):
+        expected_origin = f"http://{self.headers.get('Host')}"
+        origin = self.headers.get("Origin")
+        if not self.valid_host() or (origin != expected_origin and (origin or self.server.pilot)):
+            self.json(403, {"error": "Open this prototype using its local address."})
+            return
+        try:
+            if self.server.pilot and self.path == "/api/login":
+                payload = self.read_json()
+                token = self.server.pilot.login(payload.get("username"), payload.get("password"), self.token())
+                self.json(200, {"signed_in": True}, (("Set-Cookie", session_cookie(token)),))
+            elif self.server.pilot and self.path == "/api/logout":
+                self.server.pilot.logout(self.token())
+                self.json(200, {"signed_out": True}, (("Set-Cookie", session_cookie(None)),))
+            elif self.path == "/api/extract":
+                self.require_account(reviewer=True)
+                self.extract()
+            elif self.path == REGISTER_PATH:
+                self.add_direction(self.require_account(reviewer=True))
+            elif self.path == "/api/oversight/brief":
+                account = self.require_account()
+                if account and account["role"] == "panel_advocate":
+                    raise RegisterError("Panel advocate access is limited to assigned cases.", status=403)
+                payload = self.read_json()
+                raw_filters = payload.get("filters") or {}
+                if not isinstance(raw_filters, dict) or len(raw_filters) > 5:
+                    raise RegisterError("Provide valid dashboard filters for the compliance brief.", status=400)
+                query_filters = {}
+                for key, value in raw_filters.items():
+                    if not isinstance(key, str) or not isinstance(value, str):
+                        raise RegisterError("Dashboard filters must be text.", status=400)
+                    if value:
+                        query_filters[key] = [value]
+                use_ai = bool(payload.get("use_openai"))
+                if use_ai:
+                    if not self.server.model:
+                        raise RegisterError("OpenAI executive brief is disabled on this server.")
+                    if account and account["role"] not in {"reviewer", "commissioner", "wing_head"}:
+                        raise RegisterError("This account cannot request an OpenAI executive brief.", status=403)
+                    if payload.get("confirmed_public_or_synthetic") is not True:
+                        raise RegisterError("Confirm that this register view contains only public or synthetic records.")
+                language = payload.get("language", "en")
+                summary = dashboard(self.server.register, account, query_filters)
+                self.json(200, generate_executive_brief(
+                    summary, model=self.server.model if use_ai else None, language=language,
+                ))
+            elif self.path == "/api/deadlines/preview":
+                self.require_account(reviewer=True)
+                payload = self.read_json()
+                _, candidate = verify_evidence(self.server.evidence_secret, payload)
+                self.json(200, project(candidate, payload))
+            else:
+                route = RECORD_PATH.fullmatch(self.path)
+                alert_action = ALERT_ACK_PATH.fullmatch(self.path)
+                if alert_action:
+                    self.json(200, self.server.alerts.acknowledge(
+                        int(alert_action.group(2)), self.require_alert_account(), legal_review=bool(alert_action.group(1)),
+                    ))
+                elif route and route.group(2) == "/deadline-preview":
+                    self.require_account(reviewer=True)
+                    record = self.server.register.get(int(route.group(1)))
+                    self.json(200, project(record["evidence"], self.read_json()))
+                elif route and route.group(2) == "/events":
+                    self.add_event(int(route.group(1)), self.require_account(case_access=True))
+                elif route and route.group(2) == "/case-links":
+                    account = self.require_account(reviewer=True)
+                    payload = self.read_json()
+                    if account:
+                        payload["actor"] = account["username"]
+                    self.json(200, self.server.register.update_case_link(int(route.group(1)), payload))
+                elif route and route.group(2) == "/case-comparison":
+                    self.require_account(reviewer=True)
+                    if not self.server.model:
+                        raise RegisterError("OpenAI case comparison is disabled on this server.")
+                    payload = self.read_json()
+                    self.json(200, compare_cases(self.server.register, int(route.group(1)), payload, self.server.model))
+                elif route and route.group(2) == "/priority-review":
+                    self.require_account(reviewer=True)
+                    if not self.server.model:
+                        raise RegisterError("OpenAI priority review is disabled on this server.")
+                    if self.read_json().get("confirmed_public_or_synthetic") is not True:
+                        raise RegisterError("Confirm that this record is public or synthetic.")
+                    record = self.server.register.get(int(route.group(1)))
+                    self.json(200, review_priority(record, self.server.model))
+                elif route and route.group(2) == "/advocate-access":
+                    account = self.require_account(reviewer=True)
+                    if not account:
+                        raise RegisterError("Advocate assignments require a signed-in pilot reviewer.", status=403)
+                    grants = self.server.register.update_advocate_access(int(route.group(1)), self.read_json(), account["username"])
+                    self.json(200, {"case_advocates": grants})
+                else:
+                    self.json(404, {"error": "Endpoint not found."})
+        except RegisterError as exc:
+            self.json(exc.status, {"error": str(exc)})
+        except OrderError as exc:
+            self.json(422, {"error": str(exc)})
+        except socket.timeout:
+            self.json(408, {"error": "The request timed out. Try again."})
+        except sqlite3.OperationalError:
+            self.json(503, {"error": "The local case register is temporarily unavailable."})
+
+    def read_body(self, content_type, limit, format_message, size_message):
+        if self.headers.get_content_type() != content_type:
+            raise RegisterError(format_message, status=415)
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+        except ValueError:
+            length = 0
+        if not 1 <= length <= limit:
+            raise RegisterError(size_message, status=413)
+        data = self.rfile.read(length)
+        if len(data) != length:
+            raise RegisterError("The request ended early. Try again.", status=400)
+        return data
+
+    def read_json(self):
+        data = self.read_body("application/json", MAX_JSON_BYTES, "The request must contain JSON.", "The register request is too large or empty.")
+        try:
+            payload = json.loads(data)
+        except (ValueError, RecursionError) as exc:
+            raise RegisterError("The request could not be read as JSON.", status=400) from exc
+        if not isinstance(payload, dict):
+            raise RegisterError("The register request must contain a JSON object.", status=400)
+        try:
+            json.dumps(payload, ensure_ascii=False, allow_nan=False).encode("utf-8")
+        except (ValueError, RecursionError) as exc:
+            raise RegisterError("The register request contains an unsupported value.", status=400) from exc
+        return payload
+
+    def extract(self):
+        data = self.read_body("application/pdf", MAX_BYTES, "The request must contain a PDF.", "Choose a PDF up to 20 MB.")
+        use_ai = self.headers.get("X-BDA-Use-OpenAI") == "yes"
+        if use_ai and self.server.model is None:
+            raise RegisterError("OpenAI suggestions are disabled on this server.", status=422)
+        raw_scan_page = self.headers.get("X-BDA-Scan-Page")
+        if raw_scan_page is not None and not re.fullmatch(r"[1-9][0-9]{0,2}", raw_scan_page):
+            raise OrderError("Enter one PDF page number for image transcription.")
+        report = extract_order(data, model=self.server.model if use_ai else None,
+                               scan_page=int(raw_scan_page) if raw_scan_page is not None else None)
+        for candidate in report["candidates"]:
+            candidate["evidence_token"] = evidence_token(self.server.evidence_secret, report["document_sha256"], candidate)
+        self.json(200, report)
+
+    def add_direction(self, account):
+        payload = self.read_json()
+        if account:
+            self.require_active_officer(payload.get("officer"))
+            payload["reviewer"] = account["username"]
+        digest, candidate = verify_evidence(self.server.evidence_secret, payload)
+        calculation = approved_projection(candidate, payload)
+        record_id, created = self.server.register.add(payload, digest, candidate, deadline_calculation=calculation)
+        self.json(201 if created else 200, {"id": record_id, "created": created})
+
+    def add_event(self, record_id, account):
+        if account and account["role"] == "panel_advocate":
+            raise RegisterError("Panel advocate access is read-only.", status=403)
+        payload = self.read_json()
+        officer = self.officer_scope(account)
+        if officer and payload.get("action") != "progress":
+            raise RegisterError("Officers can record progress on assigned directions. A reviewer must approve other actions.", status=403)
+        if account:
+            payload["actor"] = account["username"]
+            if payload.get("action") == "assign":
+                self.require_active_officer(payload.get("officer"))
+        calculation = None
+        if payload.get("action") == "deadline" and payload.get("deadline_projection") is not None:
+            record = self.server.register.get(record_id, officer)
+            calculation = approved_projection(record["evidence"], payload)
+        self.json(200, self.server.register.record_event(record_id, payload, officer, deadline_calculation=calculation))
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--port", type=int, default=8765)
+    parser.add_argument("--ai-model", metavar="MODEL", nargs="?", const=DEFAULT_MODEL,
+                        help="Enable optional OpenAI suggestions for approved PDFs. Requires OPENAI_API_KEY.")
+    parser.add_argument("--check-openai", action="store_true",
+                        help="Check OpenAI with a fixed message before starting the AI-enabled server.")
+    storage = parser.add_mutually_exclusive_group()
+    storage.add_argument("--register-db", type=Path, help="SQLite path for a local demo register.")
+    storage.add_argument("--pilot-db", type=Path, nargs="?", const=DEFAULT_PILOT_DB, help="Enable local sign-in using a separate SQLite pilot database.")
+    args = parser.parse_args()
+    if args.check_openai and not args.ai_model:
+        parser.error("Use --check-openai with --ai-model.")
+    try:
+        pilot = PilotSessions(PilotAccounts(args.pilot_db)) if args.pilot_db else None
+        register = Register(args.pilot_db or args.register_db or ROOT / "data" / "register.sqlite3")
+        model = OpenAIModel(args.ai_model) if args.ai_model else None
+        server = ReviewServer(("127.0.0.1", args.port), register, pilot=pilot, model=model)
+    except (RegisterError, ValueError) as exc:
+        parser.exit(1, f"{exc}\n")
+    try:
+        with server:
+            if args.check_openai:
+                model.check_connection()
+                print(f"OpenAI accepted a structured test request on {model.name}.", flush=True)
+            print(f"BDA order review is listening at http://127.0.0.1:{server.server_port}", flush=True)
+            server.serve_forever()
+    except ModelError as exc:
+        parser.exit(1, f"{exc}\n")
+    except KeyboardInterrupt:
+        pass
+
+
+if __name__ == "__main__":
+    main()

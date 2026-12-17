@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BDA pilot sign-in</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/signin.js" defer></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="wrap masthead-inner"><span>BDA · Compliance prototype</span></div>
+  </header>
+  <main class="wrap signin">
+    <section class="intro" aria-labelledby="page-title">
+      <h1 id="page-title">Pilot sign-in</h1>
+      <p>Use the account created for this local pilot.</p>
+    </section>
+    <section class="panel register-detail">
+      <form id="sign-in-form" class="sign-in-form" method="post" action="/api/login">
+        <label for="username">Username</label>
+        <input id="username" name="username" type="text" autocomplete="username" maxlength="64" required>
+        <label for="password">Password</label>
+        <input id="password" name="password" type="password" autocomplete="current-password" maxlength="256" required>
+        <div class="actions"><button type="submit" class="primary">Sign in</button></div>
+        <p id="signin-status" role="status"></p>
+      </form>
+    </section>
+  </main>
+</body>
+</html>

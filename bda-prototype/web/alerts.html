@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Deadline alerts</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/identity.js" defer></script>
+  <script src="/alerts.js" defer></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="wrap masthead-inner">
+      <span>BDA · Compliance prototype</span>
+      <nav class="top-nav" aria-label="Prototype views">
+        <a href="/" id="review-nav">Review order</a>
+        <a href="/register">Case register</a>
+        <a href="/alerts" aria-current="page">Alerts</a>
+        <a href="/oversight">Compliance overview</a>
+        <span id="identity-panel" class="account-panel" hidden><span id="account-label"></span><button id="sign-out" type="button">Sign out</button></span>
+      </nav>
+    </div>
+  </header>
+  <main class="wrap">
+    <section class="intro" aria-labelledby="page-title">
+      <h1 id="page-title">Deadline alerts</h1>
+      <p id="alert-description">In-app reminders and overdue escalations for verified due dates. Dates use India Standard Time.</p>
+    </section>
+    <p id="identity-status" role="status"></p>
+    <p id="status" class="status" role="status"></p>
+    <section class="panel register-queue" aria-labelledby="queue-title">
+      <div class="queue-heading">
+        <h2 id="queue-title">Inbox</h2>
+        <label for="filter">Show
+          <select id="filter">
+            <option value="open">Unacknowledged</option>
+            <option value="all">All current notices</option>
+          </select>
+        </label>
+      </div>
+      <div class="table-scroll" id="table-container" hidden>
+        <table>
+          <thead><tr><th scope="col">Case</th><th scope="col">Notice and recipient</th><th scope="col">Verified date</th><th scope="col">Acknowledgment</th></tr></thead>
+          <tbody id="queue"></tbody>
+        </table>
+      </div>
+      <p id="empty" class="muted queue-empty" hidden></p>
+    </section>
+  </main>
+</body>
+</html>
