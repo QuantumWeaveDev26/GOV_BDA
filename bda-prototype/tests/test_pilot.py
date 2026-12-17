@@ -227,7 +227,10 @@ class PilotTests(unittest.TestCase):
         dismissed = dict(direction, decision="dismissed", verified_due_date=None)
         self.reject(403, officer_one, "/api/reviews", dismissed)
         self.payload(reviewer, "/api/reviews", dismissed)
-        self.payload(reviewer, "/api/reviews", direction)
+        receipt = self.payload(reviewer, "/api/reviews", direction)
+        self.assertEqual(len(receipt["receipt"]), 64)
+        self.reject(409, reviewer, "/api/register", dict(direction, officer="officer-one", verified_due_date=None))
+        self.reject(409, reviewer, "/api/register", dict(direction, officer="officer-one", verified_direction="Edited"))
         self.reject(422, reviewer, "/api/register", direction)
         direction["officer"] = "officer-one"
         record = self.payload(reviewer, "/api/register", direction)

@@ -38,7 +38,7 @@ window.bdaIdentity.then(async identity => {
   const cases = prefix => rows.filter(r => r.case_number.startsWith(prefix)).length;
   const dates = rows.map(r => r.disposal_date).sort();
   get('public-info').textContent = 'Karnataka High Court · Bengaluru · ' + dates[0] + ' to ' + dates.at(-1) +
-    ' · Public eCourts archive mirror. Dates are estimates. Receipt dates and compliance need Legal Cell verification.';
+    ' · Official downloads and public archive mirror. Dates are estimates. Receipt dates and compliance need Legal Cell verification.';
   for (const [label,count] of [
     ['Disposed writ petitions',cases('WP/')], ['Disposed writ appeals',cases('WA/')],
     ['Eight-week wording',rows.filter(eight).length], ['Projected date passed',rows.filter(past).length]
@@ -51,6 +51,7 @@ window.bdaIdentity.then(async identity => {
   const search = get('find-order'), filter = get('public-filter');
   const layouts = get('layout-counts');
   layouts.append(node('h2','Layout mentions'),node('p','Distinct cases mentioning each layout. A judgment may cite several layouts or earlier cases.'));
+  if (rows.some(row => row.portal)) filter.add(new Option('Official downloads', 'official'));
   const names = new Set(rows.flatMap(row => row.layouts));
   for (const name of names) {
     const count = rows.filter(r => r.layouts.includes(name)).length;
@@ -59,13 +60,13 @@ window.bdaIdentity.then(async identity => {
     button.onclick = () => {filter.value = name; search.value = ''; render();};
     layouts.append(button);
   }
-  rows.sort((a,b) => Number(past(b))-Number(past(a)) || Number(eight(b))-Number(eight(a)) ||
+  rows.sort((a,b) => Number(Boolean(b.portal))-Number(Boolean(a.portal)) || Number(past(b))-Number(past(a)) || Number(eight(b))-Number(eight(a)) ||
     b.disposal_date.localeCompare(a.disposal_date));
   function render(limit = 10) {
     const query = search.value.trim().toLowerCase();
     const category = filter.value;
     const matches = rows.filter(row => {
-      const show = category === 'eight' ? eight(row) : category === 'past' ? past(row) :
+      const show = category === 'official' ? Boolean(row.portal) : category === 'eight' ? eight(row) : category === 'past' ? past(row) :
         category === 'kn' ? row.kannada : row.case_number.startsWith(category) || row.layouts.includes(category);
       return show && [row.case_number,row.cnr,...row.layouts,...Object.values(row.properties).flat(),
         ...row.directions.map(d => d.wording)].join(' ').toLowerCase().includes(query);
@@ -77,7 +78,7 @@ window.bdaIdentity.then(async identity => {
       const card = document.createElement('article');
       const title = node('a',row.case_number);
       title.href = '/#public=' + row.cnr;
-      const source = node('a','Original PDF ↗');
+      const source = node('a',(row.portal || 'Archive') + ' PDF ↗');
       source.href = row.url;
       source.target = '_blank';
       source.rel = 'noopener noreferrer';

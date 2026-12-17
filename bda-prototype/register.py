@@ -277,12 +277,34 @@ def due_state(due_date, status, today):
     return "scheduled"
 
 
+def review_chain(db, digest):
+    previous = "0" * 64
+    history = []
+    for row in db.execute("SELECT * FROM review_history WHERE digest=? ORDER BY id", (digest,)):
+        entry = json.loads(row["payload"])
+        stored = entry.pop("receipt", None)
+        material = [previous, digest, row["candidate_id"], row["reviewer"], row["reviewed_at"], entry]
+        previous = hashlib.sha256(canonical_json(material).encode()).hexdigest()
+        if stored is not None and stored != previous:
+            raise RegisterError("Review receipt verification failed. Check the audit backup.", status=409)
+        history.append(dict(entry, reviewer=row["reviewer"], reviewed_at=row["reviewed_at"], receipt=stored))
+    return history, previous
+
+
 class Register:
     def __init__(self, path):
         self.path = path
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with closing(self.connect()) as db:
             db.executescript(SCHEMA)
+            for table in ("review_history", "events"):
+                for operation in ("UPDATE", "DELETE"):
+                    db.execute(f"""CREATE TRIGGER IF NOT EXISTS protect_{table}_{operation}
+                        BEFORE {operation} ON {table}
+                        BEGIN SELECT RAISE(ABORT, 'Append-only audit history'); END""")
+                db.execute(f"""CREATE TRIGGER IF NOT EXISTS protect_{table}_replace
+                    BEFORE INSERT ON {table} WHEN EXISTS(SELECT 1 FROM {table} WHERE id=NEW.id)
+                    BEGIN SELECT RAISE(ABORT, 'Append-only audit history'); END""")
             with db:
                 db.execute("BEGIN IMMEDIATE")
                 columns = {column["name"] for column in db.execute("PRAGMA table_info(directions)")}
@@ -338,14 +360,17 @@ class Register:
                  "intake": payload.get("intake")}
         now = timestamp()
         with closing(self.connect()) as db, db:
+            db.execute("BEGIN IMMEDIATE")
+            _, previous = review_chain(db, digest)
+            material = [previous, digest, candidate["id"], actor, now, entry]
+            entry["receipt"] = hashlib.sha256(canonical_json(material).encode()).hexdigest()
             db.execute("INSERT INTO review_history(digest,candidate_id,reviewer,reviewed_at,payload) VALUES(?,?,?,?,?)",
                        (digest, candidate["id"], actor, now, canonical_json(entry)))
-        return now
+        return {"reviewed_at": now, "reviewer": actor, "receipt": entry["receipt"]}
 
     def reviews(self, digest):
         with closing(self.connect()) as db:
-            return [dict(json.loads(row["payload"]), reviewer=row["reviewer"], reviewed_at=row["reviewed_at"])
-                    for row in db.execute("SELECT * FROM review_history WHERE digest=? ORDER BY id", (digest,))]
+            return review_chain(db, digest)[0]
 
     def list(self, officer=None, *, wing=None, advocate=None, today=None, include_legal_review=False):
         today = today or datetime.now(IST).date()
@@ -531,9 +556,10 @@ class Register:
                 """, (source_key, record_id, related_key, reference, kind, evidence, actor, now))
             return self.detail(db, record_id, None)
 
-    def add(self, payload, document_sha256, candidate, *, deadline_calculation=None):
+    def add(self, payload, document_sha256, candidate, *, deadline_calculation=None, require_review=False):
         if payload.get("decision") != "verified":
             raise RegisterError("Verify the direction before adding it to the case register.")
+        submitted_candidate = candidate
         source_pages = candidate["sources"] + candidate.get("adoption_sources", [])
         if any(source.get("method") in ("openai_ocr", "ocr") for source in source_pages):
             if payload.get("verified_scan") is not True:
@@ -557,6 +583,13 @@ class Register:
         now = timestamp()
         with closing(self.connect()) as db, db:
             db.execute("BEGIN IMMEDIATE")
+            if require_review:
+                history, _ = review_chain(db, document_sha256)
+                latest = next((row for row in reversed(history) if row["candidate"]["id"] == candidate["id"]), None)
+                if (not latest or latest["decision"] != "verified" or latest["reviewer"] != fields["reviewer"]
+                        or latest["candidate"] != submitted_candidate or latest["direction"] != fields["direction"]
+                        or latest["due_date"] != fields["due_date"]):
+                    raise RegisterError("Save a matching Legal Cell approval before registration.", status=409)
             existing = db.execute("SELECT id FROM directions WHERE source_key = ?", (source_key,)).fetchone()
             if existing:
                 return existing["id"], False

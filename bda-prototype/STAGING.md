@@ -78,3 +78,20 @@ Run ./.staging-venv/Scripts/python.exe public_orders.py after dependencies are i
 The public tab counts distinct case references. Layout filters count mentions across the PDF, including addresses and citations. Eight-week flags require extracted direction wording. Projections require a single explicit period from today, an unconditional BDA mention and the archive disposal date. An elapsed projection requires follow-up. It cannot establish that the order remains unfulfilled. Review the PDF, receipt evidence, stays and action history before registering a direction. The verified tab alone drives operational alerts.
 
 Expand a direction to export a preview. Open the case to verify it. The register export uses the latest progress, completion, reopening or supersession event for the action note. Preview packets cannot be submitted through the bridge. The staging schema at /efile.schema.json uses BDA field names. The diagram at /integration distinguishes the implemented outbound adapter from a proposed return path. Confirm the API version, NIC identifiers, gateway mapping and callback contract with the onboarding team before use.
+
+## Official downloads and review evidence
+
+Use [Detailed Search](https://judiciary.karnataka.gov.in/rep_judgment.php) for the Bengaluru bench. Enter Bangalore Development Authority as respondent and select an order-date range of up to three months. Complete the portal challenge, check disposition and download the judgment. [eCourts full text](https://judgments.ecourts.gov.in/pdfsearch/?p=pdf_search/index&state_code=29~3&dist_code=1) also finds mentions, so inspect the respondent block and the final order. A missing judgment or a reference in the appeal column needs independent verification.
+
+From this folder, use the original downloads with these example commands. This is an operator-assisted import. Metadata checks do not authenticate a PDF or confirm disposal status.
+
+```powershell
+python -B public_orders.py --official "$HOME/Downloads/KAHC010164122026_2.pdf" Karnataka-HC WP/7642/2026 KAHC010164122026 2026-10-06
+python -B public_orders.py --official "$HOME/Downloads/BDA-eCourts-WP-35393-2026.pdf" eCourts WP/35393/2026 KAHC010780362026 2026-12-09
+```
+
+Select **Official downloads** in the public dashboard. A direct copy takes precedence over the same case in the archive. The local snapshot on 17 December 2026 has 159 distinct cases including these two. WP 2494/2025 listed CCC 85/2026 in the High Court results. Its judgment retrieval failed. Keep the link unverified until status is confirmed.
+
+Both examples require receipt evidence for the three-month period. Check the precise trigger and any separate fixed appointments against the PDF. Do not count public previews as confirmed arrears. Neither example validates OCR on real Kannada annexures. The bilingual scan fixture exercises local OCR and rule-based extraction.
+
+Reviewers should compare highlighted wording with the original, including surrounding paragraphs. Ambiguous or unmatched text requires manual checking. The demo persists reviews under a shared demo identity. Use authenticated pilot mode for attribution. Save approval again after editing the direction or date. SQLite triggers protect review and event history against ordinary edits and deletions. New review receipts form a SHA-256 chain per PDF. A database administrator could replace the history. Independently retained, write-protected receipts and backups are required for stronger assurance.

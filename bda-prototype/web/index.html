@@ -10,6 +10,7 @@
   <script src="/language.js" defer></script>
   <script src="/identity.js" defer></script>
   <script src="/deadline-preview.js" defer></script>
+  <script src="/source.js" defer></script>
   <script src="/review.js" defer></script>
 </head>
 <body>
@@ -46,7 +47,8 @@
         <button id="open-match">Review selected order</button>
       </div>
       <p>Matches use the respondent side of the published title. Additional respondents may be omitted.</p>
-      <p><a href="https://judiciary.karnataka.gov.in/rep_judgment.php" target="_blank" rel="noopener">Karnataka High Court</a> · <a href="https://judgments.ecourts.gov.in/pdfsearch/" target="_blank" rel="noopener">eCourts</a></p>
+      <p><a href="https://judiciary.karnataka.gov.in/rep_judgment.php" target="_blank" rel="noopener">Karnataka High Court</a> · <a href="https://judgments.ecourts.gov.in/pdfsearch/?p=pdf_search/index&amp;state_code=29~3&amp;dist_code=1" target="_blank" rel="noopener">eCourts</a></p>
+      <p>For High Court Detailed Search, select Principal Bench at Bengaluru, enter Bangalore Development Authority under Respondent Name and choose up to three months of order dates. Check the parties and disposal nature on each result. For session-only PDFs, download and upload the original with its source selected below.</p>
       <form id="official-form" class="actions">
         <label>Public court PDF link <input type="url" id="official-url" required></label>
         <button>Import PDF</button>
@@ -124,11 +126,22 @@
         </div>
         <dl id="metadata-list" class="metadata-list"></dl>
       </section>
-      <div class="workspace-grid">
         <nav class="queue panel" aria-labelledby="queue-title">
           <h3 id="queue-title">Review queue</h3>
           <ul id="queue"></ul>
         </nav>
+      <div class="workspace-grid">
+        <aside class="panel pdf-viewer" aria-label="Original PDF">
+          <div class="pdf-toolbar">
+            <button type="button" id="page-back" aria-label="Previous page">←</button>
+            <select id="source-page" aria-label="PDF page"></select>
+            <button type="button" id="page-next" aria-label="Next page">→</button>
+            <button type="button" id="magnify" aria-pressed="false">Zoom</button>
+            <a id="whole-pdf" target="_blank" rel="noopener">Original ↗</a>
+          </div>
+          <p id="pdf-status" role="status"></p>
+          <div id="sheet"><canvas id="source-canvas" aria-label="Source page with matched text highlighted"></canvas></div>
+        </aside>
         <article class="detail panel" aria-labelledby="detail-title">
           <div id="empty" hidden>
             <h3 id="empty-title">Manual review needed</h3>
@@ -147,10 +160,10 @@
               <h4>Deadline wording</h4>
               <ul id="deadlines"></ul>
             </div>
-            <div class="sources">
-              <h4>Source evidence</h4>
+            <details class="sources">
+              <summary>Source excerpts</summary>
               <div id="sources"></div>
-            </div>
+            </details>
             <fieldset id="deadline-preview" class="date-preview" hidden>
               <legend>Project a date</legend>
               <label for="preview-wording">Wording from the order</label>
@@ -188,6 +201,7 @@
               <label for="note">Review note</label>
               <textarea id="note" rows="2" placeholder="Record the date trigger, assumption or correction"></textarea>
               <div class="actions"><button type="submit" class="primary">Save review</button><span id="review-status" role="status"></span></div>
+              <output id="review-receipt"></output>
             </form>
             <section id="register-panel" class="register-panel" aria-labelledby="register-title" hidden>
               <div class="register-panel-head">

@@ -191,3 +191,26 @@ body.architecture {padding:0}
   .architecture main {padding:0}
   .architecture main>a {display:none}
 }
+.workspace .queue {margin:16px 0}
+.workspace .queue ul {display:flex;overflow-x:auto}
+.workspace .queue li {flex:0 0 245px;border:none}
+.workspace .queue-button {height:100%;font-size:13px}
+.workspace .queue-button[aria-current=true] {box-shadow:inset 0 -3px var(--accent)}
+.workspace .workspace-grid {grid-template-columns:minmax(0,1.08fr) minmax(0,1fr)}
+.pdf-viewer {position:sticky;top:12px;padding:12px}
+.pdf-toolbar {display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.pdf-toolbar select {width:auto;max-width:100%;min-width:0}
+.pdf-toolbar button,.pdf-toolbar select {font-size:13px;padding:8px}
+.pdf-toolbar a {font-size:13px;margin-left:auto}
+#pdf-status {font-size:13px;margin:9px 0;color:var(--muted)}
+#sheet {max-height:72vh;overflow:auto;border:1px solid var(--line);background:#edf4f1}
+#source-canvas {width:100%;display:block}
+#sheet.zoomed canvas {width:170%}
+#review-receipt,#previous-list {overflow-wrap:anywhere;font-size:13px}
+.workspace .detail,.workspace .detail * {min-width:0;overflow-wrap:anywhere}
+.workspace .detail select {max-width:100%}
+@media(max-width:980px) {
+  .workspace .workspace-grid {grid-template-columns:minmax(0,1fr)}
+  .pdf-viewer {position:static}
+  #sheet {max-height:55vh}
+}

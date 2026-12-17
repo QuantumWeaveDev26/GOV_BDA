@@ -55,6 +55,47 @@ def summarize(entry, data):
             "kannada": bool(re.search("[ಀ-೿]", text))}
 
 
+def add_official(path, portal, case, cnr, decided):
+    """Import a reviewer-selected public judgment after checking its portal result."""
+    data = path.read_bytes()
+    if not re.fullmatch(r"KAHC01\d{10}", cnr) or not re.fullmatch(r"W[PA]/\d+/\d{4}", case):
+        raise ValueError("Invalid CNR or WP/WA number")
+    pages = page_texts(data)[0]
+    header = " ".join(pages[0]["text"].upper().split())
+    kind, num, year = case.split("/")
+    title = "PETITION" if kind == "WP" else "APPEAL"
+    if cnr not in header or not re.search(rf"WRIT {title} NO\.?\s*{num} OF {year}\b", header):
+        raise ValueError("Case number or CNR does not match the PDF heading.")
+    decided = date.fromisoformat(decided).isoformat()
+    meta = extract_order(data)["structured_order"]
+    if meta["disposal_date"] and decided != meta["disposal_date"]:
+        raise ValueError("Decision date differs from PDF heading.")
+    entry = dict(cnr=cnr, case_number=case, key=portal, disposal_date=decided)
+    row = summarize(entry, data)
+    if not row:
+        raise ValueError("BDA name not found. Check the original.")
+    row.update(portal=portal, url="/api/public-orders/" + cnr)
+    directory = ROOT / "official"
+    directory.mkdir(parents=True, exist_ok=True)
+    (directory / (row["digest"] + ".pdf")).write_bytes(data)
+    direct = directory / "entries.json"
+    rows = json.loads(direct.read_text()) if direct.exists() else {}
+    rows[case] = row
+    direct.write_text(json.dumps(rows))
+    update_index(json.loads(INDEX.read_text()) if INDEX.exists() else [])
+
+
+def update_index(rows):
+    cases = {r["case_number"]: r for r in rows}
+    direct = ROOT / "official" / "entries.json"
+    if direct.exists():
+        cases.update(json.loads(direct.read_text()))
+    temp = INDEX.with_suffix(".tmp")
+    temp.write_text(json.dumps(list(cases.values())), encoding="utf8")
+    temp.replace(INDEX)
+    print(len(cases), "indexed")
+
+
 def build():
     ROOT.mkdir(parents=True, exist_ok=True)
     entries = []
@@ -78,11 +119,18 @@ def build():
                 print(entry["cnr"], exc)
     if not cases:
         raise RuntimeError("No readable orders found")
-    temp = INDEX.with_suffix(".tmp")
-    temp.write_text(json.dumps(list(cases.values())), encoding="utf8")
-    temp.replace(INDEX)
-    print(len(cases), "indexed")
+    update_index(cases.values())
 
 
 if __name__ == "__main__":
-    build()
+    import argparse
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--official", nargs=5, metavar=("PDF", "PORTAL", "CASE", "CNR", "DATE"))
+    args = parser.parse_args()
+    if args.official:
+        path, portal, case, cnr, decided = args.official
+        if portal not in ("eCourts", "Karnataka-HC"):
+            parser.error("Choose Karnataka-HC or eCourts.")
+        add_official(Path(path), portal, case, cnr, decided)
+    else:
+        build()

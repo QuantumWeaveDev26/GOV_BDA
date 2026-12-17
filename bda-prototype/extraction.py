@@ -50,7 +50,7 @@ BDA = re.compile(
     r"ಬೆ[ಂ೦]ಗಳೂರು\s+ಅಭಿವೃ(?:ದ್ಧಿ|ದ್ದಿ)\s+ಪ್ರಾಧಿಕಾರ", re.I
 )
 DIRECTION = re.compile(
-    r"\bdisposed\s+of,?\s+directing\s+(?:the\s+)?respondents?\b|"
+    r"\bdisposed\s+off?,?\s+directing\s+(?:the\s+)?respondents?\b|"
     r"\b(?:is|are|be|hereby|accordingly)\s+(?:hereby\s+|accordingly\s+)?directed\b|"
     r"\b(?:we|this court|i)\s+(?:hereby\s+|accordingly\s+)?direct\b|"
     r"\b(?:specific|following)\s+direction\s+to\b|\bappropriate\s+to\s+direct\b|"
@@ -371,7 +371,10 @@ def rule_evidence(pages, *, kannada_dispositions=True):
                 continue
             deadlines = deadline_mentions(excerpt)
             bda = BDA.search(excerpt)
-            if not is_disposition and CASE_ONLY.search(excerpt) and not deadlines and not bda:
+            if re.search(r"\b(?:he|she|counsel|petitioner)\s+(?:therefore\s+)?(?:submits|prays|claims|requests|contends)\s+that\b", excerpt, re.I):
+                continue
+            if (not is_disposition and CASE_ONLY.search(excerpt) and not deadlines and not bda
+                    and not re.search(r"\bdirecting\s+(?:the\s+)?respondents?\b", excerpt, re.I)):
                 continue
             sources = source_segments(text, spans, start, end)
             actor = ACTOR.search(excerpt)

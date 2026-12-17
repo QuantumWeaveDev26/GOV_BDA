@@ -94,6 +94,20 @@ class AlertTests(unittest.TestCase):
         item["wording"] = "BDA shall act within eight weeks from receipt of this order."
         self.assertIsNone(projection(item, "2026-04-29"))
 
+    def test_audit_records_are_append_only(self):
+        self.direction("2026-12-12")
+        candidate = {"id": "D01", "sources": [{"method": "text"}]}
+        first = self.register.save_review("test", candidate, "alice", {"decision": "pending"})
+        second = self.register.save_review("test", candidate, "alice", {"decision": "dismissed"})
+        self.assertNotEqual(first["receipt"], second["receipt"])
+        with closing(self.register.connect()) as db:
+            for table in ("events", "review_history"):
+                for statement in (f"UPDATE {table} SET id=id", f"DELETE FROM {table}",
+                                  f"INSERT OR REPLACE INTO {table} SELECT * FROM {table}"):
+                    with self.assertRaises(sqlite3.IntegrityError):
+                        db.execute(statement)
+        self.assertEqual(second["receipt"], self.register.reviews("test")[-1]["receipt"])
+
     def test_bridge_fails_closed_and_sends_idempotency_key(self):
         packet = handoff(self.register.get(self.direction("2026-12-11")), "draft")
         with patch.dict("os.environ", {"BDA_EOFFICE_URL": "http://invalid.example", "BDA_EOFFICE_TOKEN": "test"}):

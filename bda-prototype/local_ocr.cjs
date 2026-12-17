@@ -26,6 +26,7 @@ async function readPages() {
       const blocks = (data.blocks || []).flatMap(block =>
         block.paragraphs.map(paragraph => ({
           bbox: paragraph.bbox,
+          lines: paragraph.lines.map(line => ({text: line.text.trim(), bbox: line.bbox})),
           text: paragraph.text.trim(),
           confidence: paragraph.confidence,
         }))

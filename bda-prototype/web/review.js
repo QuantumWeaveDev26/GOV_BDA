@@ -143,6 +143,8 @@ function showCandidate(candidate) {
     byId('register-status').textContent = '';
   }
   selected = candidate;
+  window.sourceView.show(candidate);
+  byId('review-receipt').textContent = reviews.get(candidate?.id)?.receipt ?? '';
   byId('candidate').hidden = !candidate;
   byId('empty').hidden = Boolean(candidate);
   byId('open-original').href = originalUrl;
@@ -300,10 +302,14 @@ async function analyze(file, name, intake = null) {
     originalUrl = URL.createObjectURL(new Blob([file], { type: 'application/pdf' }));
     byId('recent').hidden = true;
     report = payload;
+    window.sourceView.open(file, report, originalUrl);
     report.intake = intake ?? {source: byId('intake-source').value, reference: byId('intake-ref').value.trim()};
+    if (payload.archive_entry?.portal) {
+      report.intake = {source: payload.archive_entry.portal === 'eCourts' ? 'ecourts' : 'court', reference: payload.archive_entry.cnr};
+    }
     byId('previous').hidden = !report.review_history?.length;
     byId('previous-list').replaceChildren(...(report.review_history ?? []).map(row =>
-      makeElement('li', [row.reviewed_at, row.reviewer, row.candidate.id, row.decision, row.direction, row.note].join(' · '))));
+      makeElement('li', [row.reviewed_at, row.reviewer, row.candidate.id, row.decision, row.direction, row.due_date, row.note, row.receipt].filter(Boolean).join(' · '))));
     documentName = name;
     reviews.clear();
     drafts.clear();
@@ -327,7 +333,8 @@ async function analyze(file, name, intake = null) {
     }));
     renderCaseMetadata();
     byId('results').hidden = false;
-    showCandidate(report.candidates[0]);
+    const first = report.structured_order?.operative_directions[0]?.candidate_id;
+    showCandidate(report.candidates.find(item => item.id === first) ?? report.candidates[0]);
     const statusLabel = report.ai_extraction?.status === 'completed' ? 'OpenAI-assisted review complete.' : 'Rule-based review complete.';
     status.textContent = `${statusLabel} Verify each candidate against the original order.`;
   } catch (failure) {
@@ -388,6 +395,7 @@ form.addEventListener('input', () => {
   const calculation = calculations.get(selected.id);
   if (calculation && calculation.projected_due_date !== byId('verified-date').value) calculations.delete(selected.id);
   drafts.set(selected.id, formValues());
+  byId('review-receipt').textContent = '';
   byId('review-status').textContent = 'Unsaved changes';
   showRegistration();
 });
@@ -408,7 +416,7 @@ form.addEventListener('submit', async event => {
     return;
   }
   const current = selected;
-  let reviewedAt = new Date().toISOString();
+  let receipt;
   if (report.review_history) {
     const {evidence_token, ...candidate} = current;
     const button = form.querySelector('button[type="submit"]');
@@ -422,7 +430,10 @@ form.addEventListener('submit', async event => {
       const saved = await response.json();
       if (!response.ok) throw new Error(saved.error);
       if (current !== selected || JSON.stringify(review) !== JSON.stringify(formValues())) return;
-      reviewedAt = saved.reviewed_at;
+      receipt = saved;
+      report.review_history.push({...saved, candidate, decision:review.decision, direction:review.verified_direction,
+        due_date:review.verified_due_date, note:review.note, verified_scan:review.verified_scan, intake:report.intake});
+      byId('review-receipt').textContent = 'SHA-256 · ' + saved.receipt;
     } catch (error) {
       byId('review-status').textContent = error.message;
       return;
@@ -431,8 +442,8 @@ form.addEventListener('submit', async event => {
     }
   }
   drafts.delete(selected.id);
-  reviews.set(selected.id, { ...review, reviewed_at: reviewedAt });
-  byId('review-status').textContent = report.review_history ? 'Review recorded in audit history.' : 'Review saved for this session.';
+  reviews.set(selected.id, {...review, ...receipt});
+  byId('review-status').textContent = 'Recorded by ' + receipt.reviewer + ' · ' + new Date(receipt.reviewed_at).toLocaleString('en-IN', {timeZone:'Asia/Kolkata'}) + ' IST';
   showQueue();
   showRegistration();
 });

@@ -50,6 +50,7 @@ STATIC = {
     "/workspace.css": ("web/workspace.css", "text/css; charset=utf-8"),
     "/workspace.js": ("web/workspace.js", "text/javascript; charset=utf-8"),
     "/styles.css": ("web/styles.css", "text/css; charset=utf-8"),
+    "/source.js": ("web/source.js", "text/javascript; charset=utf-8"),
     "/review.js": ("web/review.js", "text/javascript; charset=utf-8"),
     "/register.js": ("web/register.js", "text/javascript; charset=utf-8"),
     "/case-report.js": ("web/case-report.js", "text/javascript; charset=utf-8"),
@@ -172,6 +173,8 @@ class ReviewHandler(BaseHTTPRequestHandler):
                 row = next((r for r in orders if r["cnr"] == public.group(1)), None)
                 if row:
                     pdf = INDEX.parent / (public.group(1) + ".pdf")
+                    if row.get("portal") and re.fullmatch("[0-9a-f]{64}", row["digest"]):
+                        pdf = INDEX.parent / "official" / (row["digest"] + ".pdf")
                     if pdf.is_file():
                         data = pdf.read_bytes()
                         if hashlib.sha256(data).hexdigest() == row["digest"]:
@@ -370,14 +373,21 @@ class ReviewHandler(BaseHTTPRequestHandler):
                 self.require_account(reviewer=True)
                 self.json(200, limitation_projection(self.read_json()))
                 return
+            if self.path == "/api/source-page":
+                from source_view import page_preview
+                self.require_account(reviewer=True)
+                number = self.headers.get("X-BDA-Page", "")
+                if not re.fullmatch("[1-9][0-9]{0,2}", number):
+                    raise OrderError("Choose a valid page.")
+                data = self.read_body("application/pdf", MAX_BYTES, "Choose a PDF.", "Choose a PDF up to 20 MB.")
+                self.json(200, page_preview(data, int(number)))
+                return
             if self.path == "/api/reviews":
                 account = self.require_account(reviewer=True)
-                if not account:
-                    raise RegisterError("Pilot sign-in required.", status=403)
                 payload = self.read_json()
                 digest, candidate = verify_evidence(self.server.evidence_secret, payload)
-                at = self.server.register.save_review(digest, candidate, account["username"], payload)
-                self.json(201, {"reviewed_at": at})
+                actor = account["username"] if account else "Demo operator"
+                self.json(201, self.server.register.save_review(digest, candidate, actor, payload))
                 return
             if support_path and support_path.group(2) is None:
                 self.require_account(reviewer=True)
@@ -524,16 +534,22 @@ class ReviewHandler(BaseHTTPRequestHandler):
         report = extract_order(data, local_ocr=local_ocr, full_ocr=ocr_mode == "full", model=self.server.model if use_ai else None,
                                scan_page=int(raw_scan_page) if raw_scan_page is not None else None)
         entry = self.server.register.court_import(report["document_sha256"])
+        if not entry and not self.server.pilot:
+            from public_orders import INDEX
+            if INDEX.is_file():
+                for row in json.loads(INDEX.read_text(encoding="utf8")):
+                    if row.get("portal") and row["digest"] == report["document_sha256"]:
+                        entry = {key: row[key] for key in ("case_number", "cnr", "disposal_date", "portal")}
+                        break
         if entry:
             report["archive_entry"] = entry
             report["structured_order"].update(case_number=entry["case_number"], disposal_date=entry["disposal_date"],
-                                               disposal_date_source="public_archive")
+                                               disposal_date_source=entry.get("portal", "public_archive"))
         for candidate in report["candidates"]:
             candidate["evidence_token"] = evidence_token(self.server.evidence_secret, report["document_sha256"], candidate)
         if self.server.source_dir:
             self.retain_pdf(self.server.source_dir, report["document_sha256"], data)
-        if self.server.pilot:
-            report["review_history"] = self.server.register.reviews(report["document_sha256"])
+        report["review_history"] = self.server.register.reviews(report["document_sha256"])
         self.json(200, report)
 
     def support_directory(self, record_id):
@@ -573,7 +589,7 @@ class ReviewHandler(BaseHTTPRequestHandler):
             payload["reviewer"] = account["username"]
         digest, candidate = verify_evidence(self.server.evidence_secret, payload)
         calculation = approved_projection(candidate, payload)
-        record_id, created = self.server.register.add(payload, digest, candidate, deadline_calculation=calculation)
+        record_id, created = self.server.register.add(payload, digest, candidate, deadline_calculation=calculation, require_review=bool(account))
         self.json(201 if created else 200, {"id": record_id, "created": created})
 
     def add_event(self, record_id, account):

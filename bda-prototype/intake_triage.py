@@ -27,7 +27,8 @@ SURVEY_NUMBER = re.compile(
 )
 SITE_NUMBER = re.compile(
     r"(?:\bSite\s+Nos?\.?\s*|\bPlot\s+Nos?\.?\s*|ನಿವೇಶನ\s*(?:ನಂ\.?|ಸ[ಂ೦]ಖ್ಯೆ)\s*)"
-    r"[A-Za-z0-9೦-೯]{1,10}(?:\s*[/\-]\s*[A-Za-z0-9೦-೯]{1,10}){0,4}",
+    r"[A-Za-z0-9೦-೯]{1,10}(?:\s*[/\-]\s*[A-Za-z0-9೦-೯]{1,10}){0,4}"
+    r"(?:\s+(?:or|and|ಅಥವಾ)\s+[0-9೦-೯]{1,8}\b)?",
     re.IGNORECASE,
 )
 LAYOUT_NAME = re.compile(
