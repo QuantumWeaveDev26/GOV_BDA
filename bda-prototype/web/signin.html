@@ -3,34 +3,71 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Pilot sign-in | KAVACH</title>
+  <title>Sign in | KAVACH</title>
   <link rel="stylesheet" href="/styles.css">
   <link rel="stylesheet" href="/workspace.css">
   <script src="/workspace.js" defer></script>
   <script src="/language.js" defer></script>
   <script src="/signin.js" defer></script>
 </head>
-<body>
+<body class="auth-page">
   <header class="masthead">
     <div class="wrap masthead-inner"><span><span class="brand-name">KAVACH <span class="brand-kannada" lang="kn">ಕವಚ</span></span></span></div>
   </header>
-  <main class="wrap signin">
-    <section class="intro" aria-labelledby="page-title">
-      <h1 id="page-title">Sign in</h1>
-      <p class="product-tagline">Karnataka AI-based Verification &amp; Alerting for Court Honour</p>
-      <p>Enter your BDA account and authenticator code.</p>
-    </section>
-    <section class="panel register-detail">
-      <form id="sign-in-form" class="sign-in-form" method="post" action="/api/login">
-        <label for="username">Username</label>
-        <input id="username" name="username" type="text" autocomplete="username" maxlength="64" required>
-        <label for="password">Password</label>
-        <input id="password" name="password" type="password" autocomplete="current-password" maxlength="256" required>
-        <label for="code">Authenticator code (MFA accounts)</label>
-        <input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6">
-        <div class="actions"><button type="submit" class="primary">Sign in</button></div>
-        <p id="signin-status" role="status"></p>
-      </form>
+  <main class="auth-shell signin">
+    <aside class="auth-hero" aria-label="KAVACH overview">
+      <div class="auth-hero-inner">
+        <div class="auth-emblem" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M12 2l7 3.5v6c0 5.1-3.1 8.8-7 10.5-3.9-1.7-7-5.4-7-10.5v-6L12 2z"/><path d="M9 12l2 2 4-4"/></svg>
+        </div>
+        <div class="auth-brand">
+          <strong>KAVACH <span lang="kn">ಕವಚ</span></strong>
+          <span>Bangalore Development Authority · Government of Karnataka</span>
+        </div>
+        <h2>Court Order Compliance &amp; Contempt-Risk Governance</h2>
+        <p class="auth-lead">Karnataka AI-based Verification &amp; Alerting for Court Honour — bilingual compliance monitoring for disposed High Court orders.</p>
+        <ul class="auth-pillars">
+          <li>
+            <strong>TOTP Multi-Factor Authentication</strong>
+            <span>Replay-protected 6-digit authenticator verification on every session</span>
+          </li>
+          <li>
+            <strong>Role-Based Access Control</strong>
+            <span>Scoped views for Legal Cell, Wing Officers, Panel Advocates &amp; Commissioner</span>
+          </li>
+          <li>
+            <strong>Append-Only Audit Trail</strong>
+            <span>Cryptographically bound court evidence and immutable compliance records</span>
+          </li>
+        </ul>
+      </div>
+      <p class="auth-hero-foot">DPDP Act 2023 aligned · Authorized BDA personnel only</p>
+    </aside>
+
+    <section class="auth-panel-wrap" aria-labelledby="page-title">
+      <div class="auth-card panel">
+        <div class="auth-card-head">
+          <h1 id="page-title">Sign in</h1>
+          <p>Enter your BDA staff credentials and 6-digit authenticator code.</p>
+        </div>
+        <form id="sign-in-form" class="sign-in-form" method="post" action="/api/login">
+          <div class="auth-field">
+            <label for="username">Username</label>
+            <input id="username" name="username" type="text" autocomplete="username" placeholder="e.g. bda-legal" maxlength="64" required>
+          </div>
+          <div class="auth-field">
+            <label for="password">Password</label>
+            <input id="password" name="password" type="password" autocomplete="current-password" placeholder="Enter your password" maxlength="256" required>
+          </div>
+          <div class="auth-field">
+            <label for="code">Authenticator code (MFA)</label>
+            <input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" placeholder="000000" pattern="[0-9]{6}" maxlength="6">
+          </div>
+          <div class="actions"><button type="submit" class="primary auth-submit">Sign in to KAVACH</button></div>
+          <p id="signin-status" role="status"></p>
+        </form>
+        <p class="auth-card-foot">Sessions expire automatically after 4 hours of sign-in.</p>
+      </div>
     </section>
   </main>
 </body>
