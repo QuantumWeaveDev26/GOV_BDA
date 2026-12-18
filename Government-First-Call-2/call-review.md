@@ -72,7 +72,7 @@ The Government Order's specimen lists applicant and founder details, recognition
 | Future of Bengaluru and Karnataka's cities | **12.** Predict flooding and waterlogging from rainfall, drainage and location data. **13.** Detect defects early and prioritize maintenance of roads, drains, streetlights and other assets. |
 | Clean mobility | **14.** Monitor EV charger availability, reliability and access. **15.** Assess battery health, second-life suitability and end-of-life traceability. |
 
-[Official Urban Sustainability problem pack](https://eitbt.karnataka.gov.in/startup/public/uploads/media_to_upload1796646338.pdf) · [Local copy, pp. 1–16](../media_to_upload1796646338.pdf)
+[Official Urban Sustainability problem pack](https://eitbt.karnataka.gov.in/startup/public/uploads/media_to_upload1796646338.pdf) · [Local copy, pp. 1–16](problem-briefs/bengaluru-sustainability-summit-2027-urban-pack.pdf)
 
 ## Government-Centric Solutions
 
@@ -87,7 +87,7 @@ The Government Order's specimen lists applicant and founder details, recognition
 | 7 | Greater Bengaluru Authority | Contact owners about property tax dues in multiple languages, capture payment intent and route disputed records to officers. Use corporation channels for payments. |
 | 8 | Home | Collect multilingual post-service feedback for 112 calls, link responses to cases and escalate serious issues through officer workflows. |
 
-[Official Government-Centric problem pack](https://eitbt.karnataka.gov.in/startup/public/uploads/media_to_upload1796695120.pdf) · [Local BDA brief, pp. 8–11](../media_to_upload1796695120.pdf#page=8)
+[Official Government-Centric problem pack](https://eitbt.karnataka.gov.in/startup/public/uploads/media_to_upload1796695120.pdf) · [Local BDA brief, pp. 8–11](problem-briefs/call2-government-centric-problem-pack.pdf#page=8)
 
 ## Project and application instructions
 

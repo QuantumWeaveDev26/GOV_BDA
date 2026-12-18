@@ -106,11 +106,15 @@ def _deterministic_brief(summary, language):
     totals = summary["totals"]
     open_count = totals["open"]
     overdue = totals["overdue"]
-    contempt = totals["linked_contempt"]
+    contempt = totals.get("open_linked_contempt", totals["linked_contempt"])
     high_risk = totals.get("high_risk", 0)
     unconfirmed = totals["unconfirmed"]
     due_soon = totals["due_soon"] + totals["due_today"]
-    wings = [w for w in summary["by_wing"] if w["overdue"] or w["linked_contempt"]]
+    # Only wings with open work that needs attention; closed-only wings are not a priority.
+    wings = sorted(
+        (w for w in summary["by_wing"] if w.get("open", 1) and (w["overdue"] or w.get("high_risk"))),
+        key=lambda w: (-w["overdue"], -w.get("high_risk", 0), w["group"]),
+    )
     layouts = summary.get("recurring_layouts") or []
 
     if language == "kn":
@@ -133,7 +137,8 @@ def _deterministic_brief(summary, language):
 
         checks = []
         if wings:
-            wing_names = ", ".join(f"{w['group']} ({w['overdue']} ಅವಧಿ ಮೀರಿದ)" for w in wings[:3])
+            wing_names = ", ".join(
+                f"{w['group']} ({w['overdue']} ಅವಧಿ ಮೀರಿದ, {w.get('high_risk', 0)} ಹೆಚ್ಚಿನ ಅಪಾಯ)" for w in wings[:3])
             checks.append(f"ಹೆಚ್ಚಿನ ಒತ್ತಡವಿರುವ ವಿಭಾಗಗಳನ್ನು ಪರಿಶೀಲಿಸಿ: {wing_names}.")
         if due_soon:
             checks.append(f"ಮುಂದಿನ 7 ದಿನಗಳಲ್ಲಿ ಗಡುವಿರುವ {due_soon} ನಿರ್ದೇಶನಗಳ ಪ್ರಗತಿ ಮತ್ತು ಕ್ರಮ ವರದಿ ಖಚಿತಪಡಿಸಿ.")
@@ -150,7 +155,7 @@ def _deterministic_brief(summary, language):
         if overdue:
             key_risks.append(f"{overdue} open direction(s) have passed their verified due date and need immediate compliance verification.")
         if contempt:
-            key_risks.append(f"{contempt} direction(s) carry an active verified link to a contempt petition.")
+            key_risks.append(f"{contempt} open direction(s) carry an active verified link to a contempt petition.")
         if unconfirmed:
             key_risks.append(f"{unconfirmed} open direction(s) still lack a verified due date and do not trigger automated alerts.")
         if layouts:
@@ -161,7 +166,8 @@ def _deterministic_brief(summary, language):
 
         checks = []
         if wings:
-            wing_names = ", ".join(f"{w['group']} ({w['overdue']} overdue)" for w in wings[:3])
+            wing_names = ", ".join(
+                f"{w['group']} ({w['overdue']} overdue, {w.get('high_risk', 0)} high risk)" for w in wings[:3])
             checks.append(f"Prioritize wing follow-up with {wing_names}.")
         if due_soon:
             checks.append(f"Confirm action-taken evidence for {due_soon} direction(s) due today or within 7 days.")

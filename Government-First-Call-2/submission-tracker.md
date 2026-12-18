@@ -31,7 +31,7 @@ An unsigned working copy of the official affidavit includes the verified company
 | Mandatory technical, regulatory and sector certifications | Applicability and evidence pending product design and BDA confirmation. |
 | One application per entity and verified live form requirements | The BDA branch and methodology section are verified. The applicant still needs to confirm its submission history and the later sections through its authorized filing account. |
 
-Apply the BDA brief's eligibility language for this challenge. The general Call 2 page lists wider deep-tech limits, which do not change the product-readiness requirement. [BDA problem brief, p. 10](../media_to_upload1796695120.pdf#page=10) · [Government Order](official-templates/government-order-itbt-72-adm-2026.pdf)
+Apply the BDA brief's eligibility language for this challenge. The general Call 2 page lists wider deep-tech limits, which do not change the product-readiness requirement. [BDA problem brief, p. 10](problem-briefs/call2-government-centric-problem-pack.pdf#page=10) · [Government Order](official-templates/government-order-itbt-72-adm-2026.pdf)
 
 ## Evidence required for the filing decision
 

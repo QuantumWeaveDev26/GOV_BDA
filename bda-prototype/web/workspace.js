@@ -384,11 +384,13 @@
     if (ovRes.ok && get('home-telemetry')) {
       const ov = await ovRes.json();
       get('stat-total').textContent = ov.totals.open;
-      get('stat-wings').textContent = ov.by_wing.length ? `${ov.by_wing.length} active BDA wings` : 'Verified register';
+      const activeWings = ov.by_wing.filter(wing => wing.open > 0).length;
+      get('stat-wings').textContent = activeWings
+        ? `${activeWings} active BDA wing${activeWings === 1 ? '' : 's'}` : 'Verified register';
       get('stat-overdue').textContent = ov.totals.overdue;
       if (alertRes.ok) {
         const al = await alertRes.json();
-        get('stat-alerts').textContent = al.alerts.length;
+        get('stat-alerts').textContent = al.alerts.filter(alert => !alert.acknowledged_at).length;
       }
       if (identity.mode === 'pilot' && pendingPayload) {
         get('stat-fourth-label').textContent = 'Awaiting Legal Cell review';
