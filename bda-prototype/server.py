@@ -78,6 +78,7 @@ class ReviewServer(ThreadingHTTPServer):
         self.register = register
         self.alerts = DeadlineAlerts(register)
         self.next_alert_scan = 0
+        self.delivery_worker = None
         self.model = model
         self.pilot = pilot
         self.contacts = contacts
@@ -106,13 +107,20 @@ class ReviewServer(ThreadingHTTPServer):
             self.next_alert_scan = now + ALERT_SCAN_SECONDS
             try:
                 self.alerts.scan()
-                if self.contacts:
-                    from notification_delivery import deliver_with_fallback
-                    deliver_with_fallback(self.register, self.contacts)
+                if self.contacts and not (self.delivery_worker and self.delivery_worker.is_alive()):
+                    self.delivery_worker = threading.Thread(target=self.deliver_deadlines, daemon=True)
+                    self.delivery_worker.start()
             except sqlite3.OperationalError:
                 logging.getLogger(__name__).warning("The local deadline alert scan could not run. It will retry.")
             except Exception:
                 logging.getLogger(__name__).warning("Notification delivery failed during alert scan; sandbox fallback preserved.")
+
+    def deliver_deadlines(self):
+        try:
+            from notification_delivery import deliver_with_fallback
+            deliver_with_fallback(self.register, self.contacts)
+        except Exception:
+            logging.getLogger(__name__).warning("Deadline delivery interrupted. Check notification logs.")
 
     def dispatch_assignment_notice(self, record_id, actor):
         if not self.contacts:

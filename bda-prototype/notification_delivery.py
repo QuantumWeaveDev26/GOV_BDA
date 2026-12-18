@@ -2,7 +2,8 @@
 import argparse
 import base64
 from contextlib import closing
-from datetime import datetime
+from datetime import date, datetime
+import sns_sms
 from email.message import EmailMessage
 from email.utils import make_msgid
 from hashlib import sha256
@@ -39,14 +40,23 @@ def endpoints(contacts, alert):
             yield channel, address
 
 
-def pending(alerts, contacts):
+def enabled():
+    return os.getenv("BDA_NOTIFICATIONS_ENABLED") == "1"
+
+
+def pending(alerts, contacts, today=None):
     for alert in alerts:
         if alert["acknowledged_at"]:
             continue
         kind = alert.get("kind", "compliance")
+        tier = alert["phase"]
+        if tier == "due_soon" and today and os.getenv("BDA_EXTRA_REMINDERS") == "1":
+            days = (date.fromisoformat(alert["due_date"]) - today).days
+            if days <= 3:
+                tier = "one_day" if days == 1 else "three_days"
         for channel, address in endpoints(contacts, alert):
             key = sha256(json.dumps([case_key(alert["case_reference"]), alert["due_date"],
-                                     kind, alert["phase"], channel, address]).encode()).hexdigest()
+                                     kind, tier, channel, address]).encode()).hexdigest()
             yield key, kind, alert, channel, address
 
 
@@ -56,7 +66,7 @@ def deliver(register, contacts, send, today=None, *, channels=None):
     alerts.scan(local_today)
     with closing(register.connect()) as db, db:
         db.execute(SCHEMA)
-        due = [item for item in pending(alerts.current_notices(db, None, local_today), contacts)
+        due = [item for item in pending(alerts.current_notices(db, None, local_today), contacts, local_today)
                if channels is None or item[3] in channels]
         keys = {item[0] for item in due}
         db.executemany("UPDATE notification_logs SET status='cancelled', updated_at=? WHERE dedup_key=?",
@@ -70,7 +80,7 @@ def deliver(register, contacts, send, today=None, *, channels=None):
     for key, kind, alert, channel, address in due:
         with closing(register.connect()) as db, db:
             db.execute("BEGIN IMMEDIATE")
-            current = pending(alerts.current_notices(db, None, local_today), contacts)
+            current = pending(alerts.current_notices(db, None, local_today), contacts, local_today)
             if not any(item[0] == key and item[2]["id"] == alert["id"] for item in current):
                 db.execute("UPDATE notification_logs SET status='cancelled', updated_at=? WHERE dedup_key=? AND status='queued'",
                            (timestamp(), key))
@@ -144,6 +154,10 @@ def send_smtp_email(address, subject, body, key):
 
 
 def provider(channel, address, body, key, *, subject="BDA deadline notice"):
+    if not enabled():
+        raise ValueError("Outbound notifications paused")
+    if channel == "sms" and os.getenv("BDA_SMS_PROVIDER", "twilio") != "twilio":
+        return sns_sms.publish(address, body)
     if channel == "email":
         if smtp_configured():
             return send_smtp_email(address, subject, body, key)
@@ -176,13 +190,17 @@ def configured_channels():
         for channel in ("sms", "whatsapp"):
             if os.getenv(f"BDA_TWILIO_{channel.upper()}_FROM"):
                 channels.add(channel)
+    if os.getenv("BDA_SMS_PROVIDER", "twilio") != "twilio":
+        channels.discard("sms")
+        if os.getenv("BDA_SMS_PROVIDER") == "sns" and not sns_sms.missing_settings():
+            channels.add("sms")
     return channels
 
 
 def deliver_with_fallback(register, contacts, *, today=None, send=None):
     """Deliver deadline alerts via SMTP/Resend when configured, always keeping sandbox outbox as fallback."""
     channels = None if send is not None else configured_channels()
-    if not contacts or channels == set():
+    if not enabled() or not contacts or channels == set():
         sandbox = capture_sandbox(register, today=today)
         return {"mode": "sandbox_fallback", "sandbox": sandbox, "live": None}
     has_unconfigured_destinations = channels is not None and any(
@@ -215,7 +233,7 @@ def notify_assignment(register, contacts, record, *, actor, public_origin=None, 
     )
     key = sha256(json.dumps(["assignment", record["id"], officer, record.get("updated_at") or ""]).encode()).hexdigest()
     delivered = []
-    if email_targets and (send is not None or email_provider_configured()):
+    if enabled() and email_targets and (send is not None or email_provider_configured()):
         sender = send or (lambda ch, addr, txt, k: provider(ch, addr, txt, k, subject=subject))
         for address in email_targets:
             recipient_key = sha256(f"{key}|{address}".encode()).hexdigest()
@@ -267,8 +285,12 @@ if __name__ == "__main__":
     contacts = json.loads(args.contacts.read_text(encoding="utf-8-sig"))
     register = Register(args.db)
     selected = list(pending(DeadlineAlerts(register).list(None), contacts))
+    if args.deliver and not enabled():
+        parser.error("Notifications paused. Set BDA_NOTIFICATIONS_ENABLED=1 to allow delivery.")
     if not args.deliver:
-        print(json.dumps({"mode": "dry-run", "current_destinations": len(selected), "smtp_configured": smtp_configured()}))
+        print(json.dumps({"mode": "dry-run", "current_destinations": len(selected), "smtp_configured": smtp_configured(),
+                          "enabled": enabled(), "configured_channels": sorted(configured_channels()),
+                          "sns_missing": sns_sms.missing_settings() if os.getenv("BDA_SMS_PROVIDER") == "sns" else []}))
     else:
         missing = sorted({entry[3] for entry in selected if entry[3] not in configured_channels()})
         if missing:

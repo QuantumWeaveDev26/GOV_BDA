@@ -169,6 +169,7 @@ class HardeningTests(unittest.TestCase):
 
             # 2) When SMTP is configured, real TLS SMTP delivery executes cleanly.
             smtp_env = {
+                "BDA_NOTIFICATIONS_ENABLED": "1",
                 "BDA_SMTP_HOST": "email-smtp.ap-south-1.amazonaws.com",
                 "BDA_SMTP_PORT": "587",
                 "BDA_SMTP_USER": "ses-user",

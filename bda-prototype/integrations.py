@@ -94,6 +94,8 @@ def notices(register, today=None):
 
 
 def send(packet):
+    if packet.get("operation") == "deadlineNotice" and os.getenv("BDA_NOTIFICATIONS_ENABLED") != "1":
+        raise ValueError("Outbound notifications paused")
     if packet.get("mode") == "demo-preview-only" or packet["payload"].get("status") == "unverified":
         raise ValueError("Unverified previews cannot be delivered.")
     prefix = {"deadlineNotice": "NOTICES", "upsertLegalRecord": "RECORDS"}.get(packet["operation"], "EOFFICE")

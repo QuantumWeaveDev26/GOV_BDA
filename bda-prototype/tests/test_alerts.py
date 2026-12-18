@@ -48,6 +48,74 @@ class AlertTests(unittest.TestCase):
             version=self.register.get(record)["version"], **fields,
         ))
 
+    def test_paused_by_default_including_assignments_and_notice_bridge(self):
+        from notification_delivery import deliver_with_fallback, notify_assignment
+        record = self.register.get(self.direction(TODAY.isoformat()))
+        contacts = {"officer-one": {"email": "test@example.org"}}
+        with patch.dict("os.environ", {"BDA_SMTP_HOST": "smtp.invalid", "BDA_SMTP_FROM": "a@example.org"}, clear=True), patch("notification_delivery.provider") as sender:
+            self.assertIsNone(deliver_with_fallback(self.register, contacts, today=TODAY)["live"])
+            self.assertEqual("sandbox_fallback", notify_assignment(self.register, contacts, record, actor="test")["mode"])
+            with self.assertRaisesRegex(ValueError, "paused"):
+                send(next(notices(self.register, TODAY)))
+            sender.assert_not_called()
+            self.assertEqual(len(self.alerts.list(OFFICER, TODAY)), 1)
+
+    def test_sns_schedule_and_cloudwatch(self):
+        import json
+        from notification_delivery import deliver_with_fallback, configured_channels
+        from sns_sms import reconcile
+        phone = "+919000000001"
+        contacts = {"officer-one": {"sms": phone}}
+        env = {"BDA_NOTIFICATIONS_ENABLED": "1", "BDA_EXTRA_REMINDERS": "1", "BDA_SMS_PROVIDER": "sns",
+               "BDA_SNS_ENTITY_ID": "123", "BDA_SNS_SENDER_ID": "KAVACH", "BDA_SNS_TEMPLATE_ID": "456"}
+        self.direction((TODAY + timedelta(days=7)).isoformat())
+        with patch.dict("os.environ", env, clear=True), patch("sns_sms.client") as client:
+            publish = client.return_value.publish
+            publish.side_effect = [{"MessageId": str(n)} for n in range(5)]
+            self.assertEqual({"sms"}, configured_channels())
+            for n in range(10):
+                result = deliver_with_fallback(self.register, contacts, today=TODAY + timedelta(days=n))
+                self.assertEqual(int(n in (0, 4, 6, 7, 8)), result["live"]["accepted"])
+            self.assertEqual(5, publish.call_count)
+            request = publish.call_args.kwargs
+            self.assertEqual(phone, request["PhoneNumber"])
+            self.assertNotIn("Test case", request["Message"])
+            self.assertEqual({"AWS.SNS.SMS.SMSType": "Transactional", "AWS.SNS.SMS.SenderID": "KAVACH",
+                              "AWS.MM.SMS.EntityId": "123", "AWS.MM.SMS.TemplateId": "456"},
+                             {k: v["StringValue"] for k, v in request["MessageAttributes"].items()})
+            def report(mid, number, status):
+                return {"message": json.dumps({"notification": {"messageId": mid},
+                                               "delivery": {"destination": number}, "status": status})}
+            events = [report("0", "wrong", "SUCCESS"), report("1", phone, "FAILURE"), report("2", phone, "SUCCESS")]
+            self.assertEqual(2, reconcile(self.register, events))
+            self.assertEqual(0, reconcile(self.register, events))
+            with closing(self.register.connect()) as db:
+                self.assertEqual(["accepted", "carrier_failure", "carrier_success", "accepted", "accepted"],
+                                 [r[0] for r in db.execute("SELECT status FROM notification_logs ORDER BY provider_id")])
+
+    def test_sns_incomplete_settings_never_fall_back_to_twilio(self):
+        from notification_delivery import provider, configured_channels
+        env = {"BDA_NOTIFICATIONS_ENABLED": "1", "BDA_SMS_PROVIDER": "sns", "BDA_TWILIO_ACCOUNT_SID": "fixture",
+               "BDA_TWILIO_AUTH_TOKEN": "fixture", "BDA_TWILIO_SMS_FROM": "fixture"}
+        with patch.dict("os.environ", env, clear=True), patch("sns_sms.client") as client:
+            self.assertNotIn("sms", configured_channels())
+            with self.assertRaises(ValueError):
+                provider("sms", "+919000000001", "test", "test")
+            client.assert_not_called()
+
+    def test_sns_timeout_does_not_retry(self):
+        from notification_delivery import deliver_with_fallback
+        from botocore.exceptions import ReadTimeoutError
+        self.direction(TODAY.isoformat())
+        env = {"BDA_NOTIFICATIONS_ENABLED": "1", "BDA_SMS_PROVIDER": "sns", "BDA_SNS_ENTITY_ID": "123",
+               "BDA_SNS_SENDER_ID": "KAVACH", "BDA_SNS_TEMPLATE_ID": "456"}
+        with patch.dict("os.environ", env, clear=True), patch("sns_sms.client") as client:
+            client.return_value.publish.side_effect = ReadTimeoutError(endpoint_url="test")
+            for expected in (1, 0):
+                result = deliver_with_fallback(self.register, {"officer-one": {"sms": "+919000000001"}}, today=TODAY)
+                self.assertEqual(expected, result["live"]["unknown"])
+            client.return_value.publish.assert_called_once()
+
     def test_local_smtp_receives_deadline_and_assignment_without_duplicates(self):
         import os
         import socketserver
@@ -88,7 +156,7 @@ class AlertTests(unittest.TestCase):
             thread = threading.Thread(target=receiver.serve_forever, daemon=True)
             thread.start()
             try:
-                env = {"BDA_SMTP_HOST": "127.0.0.1", "BDA_SMTP_PORT": str(receiver.server_address[1]),
+                env = {"BDA_NOTIFICATIONS_ENABLED": "1", "BDA_SMTP_HOST": "127.0.0.1", "BDA_SMTP_PORT": str(receiver.server_address[1]),
                        "BDA_SMTP_STARTTLS": "0", "BDA_SMTP_FROM": "kavach@example.org"}
                 with patch.dict(os.environ, env, clear=True):
                     result = deliver_with_fallback(self.register, contacts, today=TODAY)
@@ -116,7 +184,7 @@ class AlertTests(unittest.TestCase):
         from notification_delivery import deliver_with_fallback
         self.direction("2026-12-13")
         contacts = {"officer-one": {"sms": "+919000000001"}}
-        env = {"BDA_TWILIO_ACCOUNT_SID": "AC" + "0" * 32,
+        env = {"BDA_NOTIFICATIONS_ENABLED": "1", "BDA_TWILIO_ACCOUNT_SID": "AC" + "0" * 32,
                "BDA_TWILIO_AUTH_TOKEN": "fixture", "BDA_TWILIO_SMS_FROM": "+12025550101"}
         import io
         from urllib.parse import parse_qs
