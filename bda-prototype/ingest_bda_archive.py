@@ -1,23 +1,25 @@
 """Batch-ingest real disposed BDA orders from the Bengaluru High Court public archive into a staging register."""
 
 import argparse
+from collections import Counter
+from contextlib import closing
+from datetime import date, datetime
 import hashlib
 import json
-import re
-from collections import Counter
-from datetime import date, datetime
 from pathlib import Path
+import re
 
 from deadline_alerts import DeadlineAlerts
 from deadline_calculation import AMOUNT_UNIT, CalendarError, UNITS, add_period, number, project
 from extraction import OrderError, extract_order
 from intake_triage import suggest_routing
+from pilot_access import has_pilot_accounts
 from public_orders import INDEX as PUBLIC_INDEX, ROOT as PUBLIC_ROOT, summarize, update_index
 from register import IST, Register, RegisterError
 from staging_intake import ARCHIVE, bda_orders, download_pdf
 
 
-DEFAULT_DB = Path(__file__).resolve().parent / "data" / "staging" / "demo.sqlite3"
+DEFAULT_DB = Path(__file__).resolve().parent / "data" / "staging" / "pilot.sqlite3"
 PRIORITY_CASES = ("WP/35302/2025", "WP/33251/2025")
 WING_OFFICERS = {
     "Land Acquisition": "SLAO · Land Acquisition",
@@ -107,8 +109,82 @@ def _compute_deadline(candidate, disposal_date):
     return None, "Compliance date pending Legal Cell verification against original order.", None
 
 
+def stage_order_for_review(register, entry, pdf_bytes, *, max_per_order=1, actor="Bengaluru HC Archive Intake", source_dir=None):
+    """Stage extracted BDA candidate directions as PENDING in review_history until Legal Cell approves."""
+    report = extract_order(pdf_bytes)
+    digest = report["document_sha256"]
+    register.log_import(digest, entry)
+
+    if source_dir is not None:
+        source_dir = Path(source_dir)
+        source_dir.mkdir(parents=True, exist_ok=True)
+        target = source_dir / f"{digest}.pdf"
+        if not target.exists():
+            tmp = target.with_suffix(".tmp")
+            tmp.write_bytes(pdf_bytes)
+            tmp.replace(target)
+
+    candidates = report.get("candidates") or []
+    if not candidates:
+        return {"case": entry["case_number"], "cnr": entry["cnr"], "status": "no_candidates", "pending_staged": 0, "existing": 0, "directions": []}
+
+    metadata = report.get("case_metadata") or {}
+    ranked = sorted(candidates, key=_candidate_rank)[:max_per_order]
+    existing_ids = {row["candidate"]["id"] for row in register.reviews(digest)}
+    disposal_date = entry.get("disposal_date")
+
+    staged = 0
+    existing = 0
+    details = []
+    for candidate in ranked:
+        routing = candidate.get("routing_suggestion") or suggest_routing(candidate, metadata)
+        wing = routing["suggested_wing"]
+        layout = canonical_layout_name(metadata.get("primary_layout_name"))
+        if candidate["id"] in existing_ids:
+            existing += 1
+            details.append({"candidate_id": candidate["id"], "created": False, "decision": "pending", "wing": wing, "layout": layout, "due_date": None})
+            continue
+        review_payload = {
+            "decision": "pending",
+            "verified_direction": candidate["direction"].strip()[:6000],
+            "note": (
+                f"Staged from Bengaluru HC public archive ({entry['cnr']}, disposed {disposal_date}). "
+                f"Awaiting Legal Cell verification. Suggested wing: {wing} ({routing.get('wing_evidence') or 'Legal Cell triage'})."
+            ),
+            "intake": {"source": "court", "reference": entry["cnr"]},
+        }
+        receipt = register.save_review(digest, candidate, actor, review_payload)
+        staged += 1
+        details.append({
+            "candidate_id": candidate["id"],
+            "created": True,
+            "decision": "pending",
+            "receipt": receipt["receipt"],
+            "wing": wing,
+            "direction_type": routing["suggested_direction_type"],
+            "layout": layout,
+            "due_date": None,
+        })
+
+    return {
+        "case": entry["case_number"],
+        "cnr": entry["cnr"],
+        "disposal_date": disposal_date,
+        "status": "pending_review" if staged else "already_staged",
+        "pending_staged": staged,
+        "existing": existing,
+        "directions": details,
+    }
+
+
 def ingest_order_into_register(register, entry, pdf_bytes, *, max_per_order=1, reviewer="Bengaluru HC Archive Intake"):
-    """Extract and register actionable BDA direction(s) from one real public court order PDF."""
+    """Isolated demo-only helper that registers extracted directions directly. Blocked on pilot databases."""
+    with closing(register.connect()) as db:
+        if has_pilot_accounts(db):
+            raise RegisterError(
+                "Direct verified seeding is disabled on authenticated pilot databases. "
+                "Stage orders as pending for Legal Cell approval."
+            )
     report = extract_order(pdf_bytes)
     digest = report["document_sha256"]
     register.log_import(digest, entry)
@@ -182,9 +258,17 @@ def ingest_order_into_register(register, entry, pdf_bytes, *, max_per_order=1, r
     }
 
 
-def batch_ingest(db_path, *, year="2025", target_orders=45, max_per_order=1, cache_dir=PUBLIC_ROOT, from_cache=False):
-    """Fetch disposed BDA orders from the Bengaluru HC archive (or local cache) and populate the staging register."""
+def batch_ingest(db_path, *, year="2025", target_orders=45, max_per_order=1, cache_dir=PUBLIC_ROOT,
+                 from_cache=False, demo_seed=False, source_dir=None):
+    """Fetch disposed BDA orders from the Bengaluru HC archive and stage as pending for Legal Cell approval."""
     register = Register(db_path)
+    if demo_seed:
+        with closing(register.connect()) as db:
+            if has_pilot_accounts(db):
+                raise RegisterError(
+                    "Direct verified seeding (--demo-seed) is blocked on authenticated pilot databases. "
+                    "Omit --demo-seed to stage orders as pending for Legal Cell approval."
+                )
     cache_dir.mkdir(parents=True, exist_ok=True)
     source_mode = "archive"
     if from_cache:
@@ -240,7 +324,10 @@ def batch_ingest(db_path, *, year="2025", target_orders=45, max_per_order=1, cac
                 row = summarize(entry, data)
                 if row:
                     public_by_cnr[cnr] = row
-            outcome = ingest_order_into_register(register, entry, data, max_per_order=max_per_order)
+            if demo_seed:
+                outcome = ingest_order_into_register(register, entry, data, max_per_order=max_per_order)
+            else:
+                outcome = stage_order_for_review(register, entry, data, max_per_order=max_per_order, source_dir=source_dir)
             if outcome["status"] == "no_candidates":
                 skipped.append({"case": entry["case_number"], "cnr": cnr, "reason": "no_candidates"})
                 continue
@@ -249,7 +336,7 @@ def batch_ingest(db_path, *, year="2025", target_orders=45, max_per_order=1, cac
                 wings[d["wing"]] += 1
                 if d["layout"]:
                     layouts[d["layout"]] += 1
-                if d["due_date"]:
+                if d.get("due_date"):
                     dated_count += 1
         except (OSError, ValueError, OrderError, RegisterError) as exc:
             failures.append({"case": entry.get("case_number"), "cnr": cnr, "error": str(exc)})
@@ -257,17 +344,19 @@ def batch_ingest(db_path, *, year="2025", target_orders=45, max_per_order=1, cac
     if public_by_cnr:
         update_index(list(public_by_cnr.values()))
 
-    alerts = DeadlineAlerts(register)
-    alerts.scan()
+    if demo_seed:
+        alerts = DeadlineAlerts(register)
+        alerts.scan()
 
     return {
         "db": str(db_path),
+        "mode": "demo_seed_verified" if demo_seed else "pending_legal_cell_review",
         "source_mode": source_mode,
         "year": str(year),
         "archive_matches": len(entries),
-        "orders_ingested": len(ingested_cases),
-        "new_directions": sum(item["registered"] for item in ingested_cases),
-        "already_present": sum(item["existing"] for item in ingested_cases),
+        "orders_processed": len(ingested_cases),
+        "new_entries": sum(item.get("registered", item.get("pending_staged", 0)) for item in ingested_cases),
+        "already_present": sum(item.get("existing", 0) for item in ingested_cases),
         "with_projected_due_date": dated_count,
         "by_wing": dict(wings.most_common()),
         "top_layouts": dict(layouts.most_common(10)),
@@ -280,13 +369,18 @@ def batch_ingest(db_path, *, year="2025", target_orders=45, max_per_order=1, cac
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--db", type=Path, default=DEFAULT_DB, help="Target SQLite register database.")
+    parser.add_argument("--db", type=Path, default=DEFAULT_DB, help="Target SQLite database (default: data/staging/pilot.sqlite3).")
+    parser.add_argument("--source-dir", type=Path, default=None, help="Optional directory to retain source PDFs by SHA-256 for reviewer inspection.")
     parser.add_argument("--year", default="2025", help="Bengaluru High Court archive judgment year.")
-    parser.add_argument("--limit", type=int, default=45, help="Number of real disposed BDA orders to ingest (default: 45).")
-    parser.add_argument("--max-per-order", type=int, default=1, help="Maximum directions registered per order (default: 1).")
+    parser.add_argument("--limit", type=int, default=45, help="Number of real disposed BDA orders to process (default: 45).")
+    parser.add_argument("--max-per-order", type=int, default=1, help="Maximum candidates staged per order (default: 1).")
     parser.add_argument("--from-cache", action="store_true", help="Ingest directly from locally cached data/public PDFs without network.")
+    parser.add_argument("--demo-seed", action="store_true", help="Isolated local demo ONLY: register directly without Legal Cell approval (blocked on pilot DBs).")
     args = parser.parse_args()
-    summary = batch_ingest(args.db, year=args.year, target_orders=args.limit, max_per_order=args.max_per_order, from_cache=args.from_cache)
+    summary = batch_ingest(
+        args.db, year=args.year, target_orders=args.limit, max_per_order=args.max_per_order,
+        from_cache=args.from_cache, demo_seed=args.demo_seed, source_dir=args.source_dir,
+    )
     print(json.dumps(summary, indent=2, ensure_ascii=False))
 
 

@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from extraction import clean_page, normalize_kannada_ocr
-from ingest_bda_archive import canonical_layout_name, ingest_order_into_register
+from ingest_bda_archive import canonical_layout_name, ingest_order_into_register, stage_order_for_review
 from notification_delivery import deliver_with_fallback, notify_assignment, send_smtp_email
 from pilot_access import PilotAccounts, PilotSessions, protect_mfa_secret, unprotect_mfa_secret
 from register import Register, RegisterError
@@ -248,6 +248,49 @@ class HardeningTests(unittest.TestCase):
                 server.shutdown()
                 thread.join(timeout=5)
                 server.server_close()
+
+    def test_archive_loader_defaults_to_pending_and_blocks_demo_seed_on_pilot_db(self):
+        with tempfile.TemporaryDirectory() as directory:
+            pilot_path = Path(directory) / "pilot.sqlite3"
+            PilotAccounts(pilot_path)
+            reg = Register(pilot_path)
+            source_dir = Path(directory) / "orders"
+            pdf_bytes = (ROOT / "fixtures" / "sample-order.pdf").read_bytes()
+            entry = {
+                "case_number": "WP/35302/2025",
+                "cnr": "KAHC010999992025",
+                "disposal_date": "2025-11-15",
+                "key": "data/pdf/year=2025/court=29_3/bench=karnataka_bng_old/KAHC010999992025_1_2025-11-15.pdf",
+                "disposal_nature": "DISPOSED",
+            }
+            # 1) Pending staging writes ONLY to review_history (decision='pending'), NEVER to directions.
+            staged = stage_order_for_review(reg, entry, pdf_bytes, max_per_order=1, source_dir=source_dir)
+            self.assertEqual("pending_review", staged["status"])
+            self.assertEqual(1, staged["pending_staged"])
+            self.assertEqual(0, len(reg.list()))
+            self.assertEqual(1, len(list(source_dir.glob("*.pdf"))))
+
+            # Re-staging is idempotent.
+            staged_again = stage_order_for_review(reg, entry, pdf_bytes, max_per_order=1, source_dir=source_dir)
+            self.assertEqual("already_staged", staged_again["status"])
+            self.assertEqual(0, staged_again["pending_staged"])
+            self.assertEqual(0, len(reg.list()))
+
+            # 2) Direct demo seeding MUST be rejected on any authenticated pilot database.
+            with self.assertRaisesRegex(RegisterError, "authenticated pilot"):
+                ingest_order_into_register(reg, entry, pdf_bytes, max_per_order=1)
+
+    def test_docker_deployment_requires_mfa_and_excludes_secrets(self):
+        dockerfile = (ROOT / "Dockerfile").read_text(encoding="utf-8")
+        compose = (ROOT / "docker-compose.yml").read_text(encoding="utf-8")
+        dockerignore = (ROOT / ".dockerignore").read_text(encoding="utf-8")
+        self.assertIn("--require-mfa", dockerfile)
+        self.assertIn("--pilot-db", dockerfile)
+        self.assertNotIn("demo.sqlite3", dockerfile)
+        self.assertIn("--require-mfa", compose)
+        self.assertIn("--pilot-db", compose)
+        for sensitive in (".env", "deploy/contacts.json", "data/", "*.sqlite3"):
+            self.assertIn(sensitive, dockerignore)
 
 
 if __name__ == "__main__":

@@ -11,6 +11,19 @@ services:
       KAVACH_PORT: "8780"
       KAVACH_PUBLIC_ORIGIN: "https://${KAVACH_DOMAIN}"
       BDA_CONTACTS_FILE: "/app/deploy/contacts.json"
+    command:
+      - python
+      - -B
+      - server.py
+      - --host
+      - "0.0.0.0"
+      - --port
+      - "8780"
+      - --require-mfa
+      - --pilot-db
+      - /app/data/staging/pilot.sqlite3
+      - --source-dir
+      - /app/data/staging/orders
     volumes:
       - kavach_data:/app/data
       - ./deploy/contacts.json:/app/deploy/contacts.json:ro

@@ -29,8 +29,11 @@ fi
 echo "==> Building KAVACH container image..."
 docker compose build kavach
 
-echo "==> Pre-seeding 45 real disposed BDA orders from the 2025 Bengaluru HC archive..."
-docker compose run --rm kavach python -B ingest_bda_archive.py --year 2025 --limit 45 --db /app/data/staging/demo.sqlite3
+echo "==> Provisioning authenticated pilot staff accounts & TOTP MFA (interactive)..."
+docker compose run --rm -it kavach python -B pilot_access.py --db /app/data/staging/pilot.sqlite3 setup-roles
+
+echo "==> Staging 2025 Bengaluru HC BDA orders as PENDING for Legal Cell review (not auto-approved)..."
+docker compose run --rm kavach python -B ingest_bda_archive.py --year 2025 --limit 45 --db /app/data/staging/pilot.sqlite3 --source-dir /app/data/staging/orders
 
 echo "==> Issuing Let's Encrypt TLS certificate for ${KAVACH_DOMAIN}..."
 docker run --rm -p 80:80 \

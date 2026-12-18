@@ -1,0 +1,26 @@
+# Exclude secrets, credentials, local runtime data, and dev environments from Docker build context
+.env
+.env.*
+deploy/.env
+deploy/.env.*
+deploy/contacts.json
+*.key
+.mfa-master.key
+
+# Local databases and retained PDFs
+data/
+*.sqlite3
+*.sqlite3-wal
+*.sqlite3-shm
+*.db
+
+# Dev virtualenvs, caches, and tests
+.staging-venv/
+.venv/
+venv/
+node_modules/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+tests/
+.git/

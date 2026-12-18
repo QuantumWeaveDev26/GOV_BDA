@@ -24,7 +24,7 @@ RUN pip install --no-cache-dir -r requirements.txt -c verified-versions.txt \
 COPY . .
 
 RUN useradd --create-home --shell /usr/sbin/nologin kavach \
-    && mkdir -p /app/data/staging /app/data/public \
+    && mkdir -p /app/data/staging/orders /app/data/public \
     && chown -R kavach:kavach /app/data
 
 USER kavach
@@ -33,4 +33,4 @@ EXPOSE 8780
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
   CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8780/healthz', timeout=3)" || exit 1
 
-CMD ["python", "-B", "server.py", "--host", "0.0.0.0", "--port", "8780", "--register-db", "/app/data/staging/demo.sqlite3"]
+CMD ["python", "-B", "server.py", "--host", "0.0.0.0", "--port", "8780", "--require-mfa", "--pilot-db", "/app/data/staging/pilot.sqlite3", "--source-dir", "/app/data/staging/orders"]
