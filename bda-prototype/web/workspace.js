@@ -64,9 +64,13 @@
   const observer = new ResizeObserver(() => header.parentElement.style.setProperty('--bar-height', top.offsetHeight+'px'));
   observer.observe(top);
   const mode = make('span', 'Local workspace', 'mode');
+  const footer = make('div', '', 'rail-footer');
   const privacy = make('div', '', 'privacy');
   privacy.append(icon('shield'), mode);
-  header.append(privacy);
+  const accountPanel = nav?.querySelector('#identity-panel');
+  if (accountPanel) footer.append(accountPanel);
+  footer.append(privacy);
+  header.append(footer);
   if (!nav) { menu.hidden = true; return; }
   const calendar = make('button', 'Calendar');
   calendar.prepend(icon('calendar'));

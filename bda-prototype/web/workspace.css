@@ -78,12 +78,34 @@ svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width:
 }
 .top-nav a[aria-current=page] svg { color: #0a5c49; }
 
-.privacy, .account-panel {
-  display: flex; align-items: center; gap: 9px; font-size: 12px;
-  font-weight: 500; color: #9fc2b6; overflow-wrap: anywhere; line-height: 1.45;
+.rail-footer {
+  margin-top: auto; padding-top: 16px;
+  border-top: 1px solid rgba(255, 255, 255, 0.11);
+  display: flex; flex-direction: column; gap: 10px;
 }
-.privacy { margin-top: auto; border-top: 1px solid rgba(255, 255, 255, 0.12); padding: 18px 8px 0; }
-.account-panel { padding: 14px 8px; flex-wrap: wrap; }
+.account-panel {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 10px 12px; border-radius: 10px;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  font-size: 12.5px; font-weight: 600; color: #e8f3ee;
+  overflow-wrap: anywhere; line-height: 1.35;
+}
+.account-panel button {
+  padding: 5px 10px; font-size: 12px; font-weight: 600; border-radius: 7px;
+  background: rgba(255, 255, 255, 0.1); color: #eef7f3;
+  border: 1px solid rgba(255, 255, 255, 0.18); flex: none;
+  transition: background 140ms var(--ease), border-color 140ms var(--ease), color 140ms var(--ease);
+}
+.account-panel button:hover {
+  background: rgba(220, 38, 38, 0.22); border-color: rgba(252, 165, 165, 0.45); color: #ffffff;
+}
+.privacy {
+  display: flex; align-items: center; gap: 8px;
+  padding: 2px 6px; font-size: 11.5px; font-weight: 500;
+  color: #8eb6a8; line-height: 1.4;
+}
+.privacy svg { width: 15px; height: 15px; color: #7bc0a6; }
 
 /* Sticky Frosted Top App Bar */
 .app-bar, .utilities { display: flex; align-items: center; gap: 14px; }
