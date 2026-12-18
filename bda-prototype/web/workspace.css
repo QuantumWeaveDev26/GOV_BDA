@@ -434,14 +434,31 @@ dialog h2 { margin-right: auto; }
 }
 #nic-dialog #nic-download:hover { background: var(--accent-hover); }
 
-.month { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); margin: 20px 0; gap: 4px; }
+.month { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); margin: 16px 0; gap: 5px; }
 .month strong { font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.04em; text-align: center; color: var(--muted); padding-bottom: 4px; }
-.month div { padding: 8px; min-height: 56px; background: var(--surface-alt); border: 1px solid #e7eeea; border-radius: 7px; font-size: 13.5px; }
+.month div { padding: 8px; min-height: 56px; background: var(--surface-alt); border: 1px solid #e7eeea; border-radius: 7px; font-size: 13.5px; transition: border-color 140ms var(--ease), background 140ms var(--ease); }
+.month div.has-events { cursor: pointer; background: #ffffff; border-color: #c8dcd4; }
+.month div.has-events:hover { border-color: var(--accent); background: #f2faf6; }
+.month div.selected-day { outline: 2px solid var(--brass); outline-offset: -2px; background: #fffbeb; }
 .month .today { outline: 2px solid var(--accent); outline-offset: -2px; background: #edf8f3; }
 .month span:not(:empty) { background: var(--accent); color: #ffffff; display: inline-block; padding: 1px 6px; margin-left: 4px; border-radius: 4px; font-size: 11.5px; font-weight: 650; }
+.month span.overdue { background: #b42318; }
 .month span.legal { background: #9a3412; }
+.cal-header { gap: 8px; flex-wrap: wrap; }
+.cal-sync-btn {
+  display: inline-flex; align-items: center; padding: 8px 13px;
+  border-radius: var(--radius-sm); background: var(--accent); color: #ffffff;
+  text-decoration: none; font-size: 13.5px; font-weight: 600;
+}
+.cal-sync-btn:hover { background: var(--accent-hover); color: #ffffff; }
+.cal-jumps { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 12px; padding: 10px 12px; background: var(--surface-alt); border: 1px solid var(--line); border-radius: 8px; }
+.cal-jump-label { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); margin-right: 4px; }
+.cal-jump { padding: 4px 10px; font-size: 12.5px; border-radius: 999px; background: #ffffff; border: 1px solid var(--line-strong); color: var(--ink-soft); }
+.cal-jump.active { background: var(--accent); color: #ffffff; border-color: var(--accent); }
+.cal-filter-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-bottom: 8px; }
+.cal-overdue-row { color: #991b1b; font-weight: 600; }
 .agenda p { padding: 10px 0; border-top: 1px solid var(--line); }
-.agenda a { margin-left: 10px; }
+.agenda a { margin-left: 10px; font-weight: 600; }
 
 /* Public Judgments View */
 body:has(#public-cases:not([hidden])) :is(#overview, #scope) { display: none; }

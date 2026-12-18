@@ -315,6 +315,9 @@ class ReviewHandler(BaseHTTPRequestHandler):
             if self.path == "/api/session":
                 self._handle_session_info()
                 return
+            if path == "/api/calendar.ics":
+                self._handle_calendar_ics()
+                return
             if path == "/api/register/export.csv":
                 self._handle_register_csv(query)
                 return
@@ -352,6 +355,81 @@ class ReviewHandler(BaseHTTPRequestHandler):
             return
         filename, content_type = resource
         self.respond(200, (ROOT / filename).read_bytes(), content_type)
+
+    def _handle_calendar_ics(self):
+        account = self.require_account()
+        data = dashboard(self.server.register, account, {})
+        entries = data.get("entries") or []
+        from datetime import date as dt_date, timedelta as dt_delta
+
+        def _ics_escape(val):
+            return str(val or "").replace("\\", "\\\\").replace(";", "\\;").replace(",", "\\,").replace("\n", "\\n")
+
+        lines = [
+            "BEGIN:VCALENDAR",
+            "VERSION:2.0",
+            "PRODID:-//KAVACH//BDA Court Compliance Calendar//EN",
+            "CALSCALE:GREGORIAN",
+            "METHOD:PUBLISH",
+            "X-WR-CALNAME:KAVACH BDA Court Deadlines",
+            "X-WR-TIMEZONE:Asia/Kolkata",
+        ]
+        for item in entries:
+            if item.get("due_state") == "closed":
+                continue
+            due = item.get("due_date")
+            if due:
+                start = dt_date.fromisoformat(due)
+                end = start + dt_delta(days=1)
+                summary = f"[BDA Compliance] {item['case_reference']} · {item['wing']}"
+                desc = (
+                    f"Case: {item['case_reference']}\n"
+                    f"Wing: {item['wing']}\n"
+                    f"Officer: {item.get('officer') or 'Unassigned'}\n"
+                    f"Layout: {item.get('layout_name') or 'N/A'}\n"
+                    f"Status: {item['due_state']}\n\n"
+                    f"{item.get('direction', '')[:400]}"
+                )
+                lines.extend([
+                    "BEGIN:VEVENT",
+                    f"UID:kavach-direction-{item['id']}-compliance@bda.karnataka.gov.in",
+                    f"DTSTART;VALUE=DATE:{start.strftime('%Y%m%d')}",
+                    f"DTEND;VALUE=DATE:{end.strftime('%Y%m%d')}",
+                    f"SUMMARY:{_ics_escape(summary)}",
+                    f"DESCRIPTION:{_ics_escape(desc)}",
+                    "BEGIN:VALARM",
+                    "ACTION:DISPLAY",
+                    "DESCRIPTION:BDA court compliance deadline in 7 days",
+                    "TRIGGER:-P7D",
+                    "END:VALARM",
+                    "BEGIN:VALARM",
+                    "ACTION:DISPLAY",
+                    "DESCRIPTION:BDA court compliance deadline tomorrow",
+                    "TRIGGER:-P1D",
+                    "END:VALARM",
+                    "END:VEVENT",
+                ])
+            legal = item.get("legal_review") or {}
+            if legal.get("review_by"):
+                lstart = dt_date.fromisoformat(legal["review_by"])
+                lend = lstart + dt_delta(days=1)
+                lines.extend([
+                    "BEGIN:VEVENT",
+                    f"UID:kavach-direction-{item['id']}-legal@bda.karnataka.gov.in",
+                    f"DTSTART;VALUE=DATE:{lstart.strftime('%Y%m%d')}",
+                    f"DTEND;VALUE=DATE:{lend.strftime('%Y%m%d')}",
+                    f"SUMMARY:{_ics_escape('[BDA Legal Review] ' + item['case_reference'])}",
+                    f"DESCRIPTION:{_ics_escape('Legal Cell decision deadline for ' + item['case_reference'])}",
+                    "END:VEVENT",
+                ])
+        lines.append("END:VCALENDAR")
+        body = ("\r\n".join(lines) + "\r\n").encode("utf-8")
+        self.respond(
+            200,
+            body,
+            "text/calendar; charset=utf-8",
+            (("Content-Disposition", 'attachment; filename="KAVACH-BDA-deadlines.ics"'),),
+        )
 
     def _handle_register_csv(self, query):
         account = self.require_account(case_access=True)

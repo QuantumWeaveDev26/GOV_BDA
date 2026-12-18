@@ -235,6 +235,14 @@ class HardeningTests(unittest.TestCase):
                 conn.request("GET", "/api/register/export.csv?wing=NonexistentWing")
                 resp_empty = conn.getresponse()
                 self.assertNotIn("WP/35302/2025", resp_empty.read().decode("utf-8-sig"))
+
+                # RFC 5545 iCalendar sync feed includes active deadlines & VALARM reminders.
+                conn.request("GET", "/api/calendar.ics")
+                resp_ics = conn.getresponse()
+                ics_text = resp_ics.read().decode("utf-8")
+                self.assertEqual(200, resp_ics.status)
+                self.assertIn("BEGIN:VCALENDAR", ics_text)
+                self.assertIn("END:VCALENDAR", ics_text)
                 conn.close()
             finally:
                 server.shutdown()
