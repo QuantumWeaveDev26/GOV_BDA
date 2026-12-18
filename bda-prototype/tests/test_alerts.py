@@ -48,6 +48,97 @@ class AlertTests(unittest.TestCase):
             version=self.register.get(record)["version"], **fields,
         ))
 
+    def test_local_smtp_receives_deadline_and_assignment_without_duplicates(self):
+        import os
+        import socketserver
+        from email import policy
+        from email.parser import BytesParser
+        from notification_delivery import deliver_with_fallback, notify_assignment
+
+        messages = []
+
+        class SMTPReceiver(socketserver.StreamRequestHandler):
+            def handle(self):
+                self.wfile.write(b"220 loopback SMTP\r\n")
+                while line := self.rfile.readline():
+                    command = line.upper()
+                    if command.startswith(b"EHLO"):
+                        self.wfile.write(b"250 loopback\r\n")
+                    elif command.startswith((b"MAIL FROM:", b"RCPT TO:")):
+                        self.wfile.write(b"250 OK\r\n")
+                    elif command == b"DATA\r\n":
+                        self.wfile.write(b"354 End with dot\r\n")
+                        lines = []
+                        while entry := self.rfile.readline():
+                            if entry == b".\r\n":
+                                break
+                            lines.append(entry)
+                        messages.append(BytesParser(policy=policy.default).parsebytes(b"".join(lines)))
+                        self.wfile.write(b"250 accepted\r\n")
+                    elif command == b"QUIT\r\n":
+                        self.wfile.write(b"221 bye\r\n")
+                        break
+                    else:
+                        self.wfile.write(b"500 unknown command\r\n")
+
+        record_id = self.direction("2026-12-13")
+        record = self.register.get(record_id)
+        contacts = {"officer-one": {"email": "officer@example.org", "sms": "+919000000001"}}
+        with socketserver.ThreadingTCPServer(("127.0.0.1", 0), SMTPReceiver) as receiver:
+            thread = threading.Thread(target=receiver.serve_forever, daemon=True)
+            thread.start()
+            try:
+                env = {"BDA_SMTP_HOST": "127.0.0.1", "BDA_SMTP_PORT": str(receiver.server_address[1]),
+                       "BDA_SMTP_STARTTLS": "0", "BDA_SMTP_FROM": "kavach@example.org"}
+                with patch.dict(os.environ, env, clear=True):
+                    result = deliver_with_fallback(self.register, contacts, today=TODAY)
+                    self.assertEqual("live_with_sandbox_fallback", result["mode"])
+                    self.assertEqual(1, result["live"]["accepted"])
+                    self.assertEqual(0, deliver_with_fallback(self.register, contacts, today=TODAY)["live"]["accepted"])
+                    self.assertEqual("accepted", notify_assignment(
+                        self.register, contacts, record, actor="Legal Cell")["delivered"][0]["status"])
+                    self.assertEqual("skipped", notify_assignment(
+                        self.register, contacts, record, actor="Legal Cell")["delivered"][0]["status"])
+            finally:
+                receiver.shutdown()
+                thread.join(timeout=5)
+        self.assertEqual(2, len(messages))
+        self.assertEqual("officer@example.org", str(messages[0]["To"]))
+        self.assertIn("2026-12-13", messages[0].get_content())
+        self.assertIn("KAVACH BDA Assignment", str(messages[1]["Subject"]))
+        self.assertTrue(all(msg["X-KAVACH-Idempotency-Key"] for msg in messages))
+        with closing(self.register.connect()) as db:
+            self.assertEqual([("assignment", "accepted"), ("compliance", "accepted")],
+                             [tuple(row) for row in db.execute("SELECT kind,status FROM notification_logs ORDER BY kind")])
+
+    def test_phone_only_configuration_delivers_without_email(self):
+        import os
+        from notification_delivery import deliver_with_fallback
+        self.direction("2026-12-13")
+        contacts = {"officer-one": {"sms": "+919000000001"}}
+        env = {"BDA_TWILIO_ACCOUNT_SID": "AC" + "0" * 32,
+               "BDA_TWILIO_AUTH_TOKEN": "fixture", "BDA_TWILIO_SMS_FROM": "+12025550101"}
+        import io
+        from urllib.parse import parse_qs
+        with patch.dict(os.environ, env, clear=True), patch("notification_delivery.build_opener") as opener:
+            transport = opener.return_value.open
+            transport.return_value = io.BytesIO(b'{"sid":"test-sid"}')
+            result = deliver_with_fallback(self.register, contacts, today=TODAY)
+            self.assertEqual("live", result["mode"])
+            self.assertEqual(1, result["live"]["accepted"])
+            self.assertEqual(0, deliver_with_fallback(self.register, contacts, today=TODAY)["live"]["accepted"])
+            transport.assert_called_once()
+            request = transport.call_args.args[0]
+            self.assertEqual("https://api.twilio.com/2010-04-01/Accounts/" + env["BDA_TWILIO_ACCOUNT_SID"]
+                             + "/Messages.json", request.full_url)
+            form = parse_qs(request.data.decode())
+            self.assertEqual(["+919000000001"], form["To"])
+            self.assertEqual([env["BDA_TWILIO_SMS_FROM"]], form["From"])
+            self.assertIn("2026-12-13", form["Body"][0])
+            with closing(self.register.connect()) as db:
+                self.assertEqual("test-sid", db.execute("SELECT provider_id FROM notification_logs").fetchone()[0])
+
+
     def test_live_adapter_claim_and_deadline_change(self):
         from notification_delivery import deliver
         from unittest.mock import Mock

@@ -50,17 +50,19 @@ def pending(alerts, contacts):
             yield key, kind, alert, channel, address
 
 
-def deliver(register, contacts, send, today=None):
+def deliver(register, contacts, send, today=None, *, channels=None):
     alerts = DeadlineAlerts(register)
     local_today = today or datetime.now(IST).date()
     alerts.scan(local_today)
     with closing(register.connect()) as db, db:
         db.execute(SCHEMA)
-        due = list(pending(alerts.current_notices(db, None, local_today), contacts))
+        due = [item for item in pending(alerts.current_notices(db, None, local_today), contacts)
+               if channels is None or item[3] in channels]
         keys = {item[0] for item in due}
         db.executemany("UPDATE notification_logs SET status='cancelled', updated_at=? WHERE dedup_key=?",
                        [(timestamp(), row[0]) for row in db.execute(
-                           "SELECT dedup_key FROM notification_logs WHERE status='queued'") if row[0] not in keys])
+                           "SELECT dedup_key, channel FROM notification_logs WHERE status='queued'")
+                        if row[0] not in keys and (channels is None or row[1] in channels)])
         db.executemany("INSERT OR IGNORE INTO notification_logs VALUES (?, ?, ?, ?, ?, 'queued', NULL, ?)",
                        [(key, kind, alert["id"], address, channel, timestamp())
                         for key, kind, alert, channel, address in due])
@@ -168,13 +170,25 @@ def provider(channel, address, body, key, *, subject="BDA deadline notice"):
         return str(json.load(response)[field])
 
 
+def configured_channels():
+    channels = {"email"} if email_provider_configured() else set()
+    if os.getenv("BDA_TWILIO_ACCOUNT_SID") and os.getenv("BDA_TWILIO_AUTH_TOKEN"):
+        for channel in ("sms", "whatsapp"):
+            if os.getenv(f"BDA_TWILIO_{channel.upper()}_FROM"):
+                channels.add(channel)
+    return channels
+
+
 def deliver_with_fallback(register, contacts, *, today=None, send=None):
     """Deliver deadline alerts via SMTP/Resend when configured, always keeping sandbox outbox as fallback."""
-    if not contacts or (send is None and not email_provider_configured()):
+    channels = None if send is not None else configured_channels()
+    if not contacts or channels == set():
         sandbox = capture_sandbox(register, today=today)
         return {"mode": "sandbox_fallback", "sandbox": sandbox, "live": None}
-    counts = deliver(register, contacts, send or provider, today=today)
-    if counts["unknown"] or counts["rejected"]:
+    has_unconfigured_destinations = channels is not None and any(
+        item[3] not in channels for item in pending(DeadlineAlerts(register).list(None, today), contacts))
+    counts = deliver(register, contacts, send or provider, today=today, channels=channels)
+    if has_unconfigured_destinations or counts["unknown"] or counts["rejected"]:
         sandbox = capture_sandbox(register, today=today)
         return {"mode": "live_with_sandbox_fallback", "live": counts, "sandbox": sandbox}
     return {"mode": "live", "live": counts, "sandbox": None}
@@ -204,12 +218,28 @@ def notify_assignment(register, contacts, record, *, actor, public_origin=None, 
     if email_targets and (send is not None or email_provider_configured()):
         sender = send or (lambda ch, addr, txt, k: provider(ch, addr, txt, k, subject=subject))
         for address in email_targets:
+            recipient_key = sha256(f"{key}|{address}".encode()).hexdigest()
+            with closing(register.connect()) as db, db:
+                db.execute(SCHEMA)
+                claimed = db.execute(
+                    "INSERT OR IGNORE INTO notification_logs VALUES (?, 'assignment', ?, ?, 'email', 'sending', NULL, ?)",
+                    (recipient_key, record["id"], address, timestamp())).rowcount
+            if not claimed:
+                delivered.append({"recipient": address, "status": "skipped"})
+                continue
+            pid = None
             try:
-                pid = sender("email", address, body, key)
-                delivered.append({"recipient": address, "status": "accepted", "provider_id": pid})
-            except (HTTPError, OSError, ValueError, KeyError, smtplib.SMTPException) as exc:
-                delivered.append({"recipient": address, "status": "fallback_sandbox", "error": str(exc)})
-    if not delivered or any(item["status"] != "accepted" for item in delivered):
+                pid = sender("email", address, body, recipient_key)
+                status = "accepted"
+            except HTTPError as error:
+                status = "rejected" if 400 <= error.code < 500 and error.code != 408 else "unknown"
+            except (OSError, ValueError, KeyError):
+                status = "unknown"
+            with closing(register.connect()) as db, db:
+                db.execute("UPDATE notification_logs SET status=?,provider_id=?,updated_at=? WHERE dedup_key=?",
+                           (status, pid, timestamp(), recipient_key))
+            delivered.append({"recipient": address, "status": status, "provider_id": pid})
+    if not delivered or any(item["status"] in {"rejected", "unknown"} for item in delivered):
         with closing(register.connect()) as db, db:
             db.execute("""
                 CREATE TABLE IF NOT EXISTS staging_messages (
@@ -240,11 +270,7 @@ if __name__ == "__main__":
     if not args.deliver:
         print(json.dumps({"mode": "dry-run", "current_destinations": len(selected), "smtp_configured": smtp_configured()}))
     else:
-        if not smtp_configured():
-            required = {"email": ["BDA_RESEND_KEY", "BDA_RESEND_FROM"],
-                        "sms": ["BDA_TWILIO_ACCOUNT_SID", "BDA_TWILIO_AUTH_TOKEN", "BDA_TWILIO_SMS_FROM"],
-                        "whatsapp": ["BDA_TWILIO_ACCOUNT_SID", "BDA_TWILIO_AUTH_TOKEN", "BDA_TWILIO_WHATSAPP_FROM"]}
-            missing = sorted({name for entry in selected for name in required[entry[3]] if not os.getenv(name)})
-            if missing:
-                parser.error("Missing variables (or configure BDA_SMTP_HOST/BDA_SMTP_USER/BDA_SMTP_PASS): " + ", ".join(missing))
+        missing = sorted({entry[3] for entry in selected if entry[3] not in configured_channels()})
+        if missing:
+            parser.error("Configure a provider for each selected channel: " + ", ".join(missing))
         print(json.dumps(deliver_with_fallback(register, contacts)))
