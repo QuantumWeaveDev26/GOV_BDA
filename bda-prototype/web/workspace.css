@@ -225,14 +225,67 @@ details[open] > summary { margin-bottom: 12px; }
 .settings summary { font-size: 13.5px; }
 .settings details label { margin-top: 11px; }
 
-#recent { margin-top: 22px; overflow: hidden; }
-#recent-items a {
-  display: flex; justify-content: space-between; align-items: center; gap: 12px;
-  border-top: 1px solid var(--line); padding: 13px 20px; flex-wrap: wrap;
+#recent { margin-top: 24px; overflow: hidden; }
+#recent .queue-heading h2 { font-size: 16px; }
+#recent-items a.recent-row {
+  display: flex; justify-content: space-between; align-items: center; gap: 16px;
+  border-top: 1px solid #ebf0ed; padding: 14px 20px; flex-wrap: wrap;
   text-decoration: none; color: var(--ink); transition: background 140ms var(--ease);
 }
-#recent-items a:hover { background: var(--surface-alt); }
-#recent-items span { color: var(--muted); font-size: 13.5px; }
+#recent-items a.recent-row:hover { background: #f4f9f7; }
+.recent-primary { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1 1 320px; }
+.recent-primary strong { font-size: 14.5px; font-weight: 700; color: #094f3f; }
+.recent-excerpt { font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.recent-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; flex: none; }
+.pill {
+  display: inline-flex; align-items: center; padding: 3px 10px;
+  border-radius: 999px; font-size: 12px; font-weight: 650; white-space: nowrap;
+}
+.pill-wing { background: #eef4f1; color: #194439; border: 1px solid #d5e3dc; }
+.pill-layout { background: #f4f6f8; color: #364958; border: 1px solid #dde3e8; }
+.pill-danger { background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; }
+.pill-warn { background: #fffbeb; color: #92400e; border: 1px solid #fde68a; }
+.pill-muted { background: #f5f7f6; color: #526761; border: 1px solid #dfe6e2; }
+
+/* Home Workflow Strip & Live Executive Telemetry */
+.workflow-strip {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px;
+  margin-top: 16px; padding: 12px 16px;
+  background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+}
+.workflow-strip div { display: flex; flex-direction: column; gap: 2px; padding-left: 12px; border-left: 1px solid var(--line); }
+.workflow-strip div:first-child { padding-left: 0; border-left: 0; }
+.workflow-strip strong { font-size: 13px; font-weight: 700; color: var(--accent); text-transform: uppercase; letter-spacing: 0.05em; }
+.workflow-strip span { font-size: 13px; color: var(--muted); line-height: 1.4; }
+
+.telemetry-grid {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px;
+  margin-bottom: 22px;
+}
+.telemetry-card {
+  display: flex; flex-direction: column; gap: 4px;
+  padding: 18px 20px; border-radius: var(--radius-md);
+  background: var(--paper); border: 1px solid var(--line);
+  box-shadow: var(--shadow-md); text-decoration: none; color: var(--ink);
+  transition: transform 150ms var(--ease), box-shadow 150ms var(--ease), border-color 150ms var(--ease);
+}
+.telemetry-card:hover { transform: translateY(-2px); border-color: var(--accent); box-shadow: 0 8px 24px -10px rgba(10, 92, 73, 0.22); }
+.telemetry-label { font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.055em; color: var(--muted); }
+.telemetry-value { font: 700 32px/1.15 "Segoe UI Variable", "Segoe UI", sans-serif; letter-spacing: -0.03em; color: var(--ink); margin-top: 2px; }
+.telemetry-sub { font-size: 12.5px; color: var(--muted); }
+.telemetry-danger .telemetry-value { color: #b42318; }
+.telemetry-danger:hover { border-color: #dc2626; }
+.telemetry-warn .telemetry-value { color: #b45309; }
+.telemetry-warn:hover { border-color: #d97706; }
+.telemetry-accent .telemetry-value { color: #0a5c49; }
+
+@media (max-width: 960px) {
+  .telemetry-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .workflow-strip { grid-template-columns: 1fr; }
+  .workflow-strip div { padding-left: 0; border-left: 0; border-top: 1px solid var(--line); padding-top: 8px; }
+  .workflow-strip div:first-child { border-top: 0; padding-top: 0; }
+}
 #recent a, .queue-heading a { font-size: 13.5px; font-weight: 600; text-decoration: none; }
 .status:empty { display: none; }
 #batch { margin: 14px 0; overflow-wrap: anywhere; }

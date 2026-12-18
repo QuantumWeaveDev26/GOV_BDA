@@ -107,7 +107,7 @@ def _compute_deadline(candidate, disposal_date):
     return None, "Compliance date pending Legal Cell verification against original order.", None
 
 
-def ingest_order_into_register(register, entry, pdf_bytes, *, max_per_order=1, reviewer="Archive Intake (Staging Seed)"):
+def ingest_order_into_register(register, entry, pdf_bytes, *, max_per_order=1, reviewer="Bengaluru HC Archive Intake"):
     """Extract and register actionable BDA direction(s) from one real public court order PDF."""
     report = extract_order(pdf_bytes)
     digest = report["document_sha256"]

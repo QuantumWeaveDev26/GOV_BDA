@@ -29,7 +29,34 @@
   <main class="wrap">
     <section class="intro" aria-labelledby="page-title">
       <h1 id="page-title">Court order review</h1>
-      <p>Upload an order to identify directions, property details and deadlines for verification.</p>
+      <p>Upload a High Court order in English or Kannada to extract operative directions, property references, and compliance deadlines for Legal Cell verification.</p>
+      <div class="workflow-strip" aria-label="Compliance workflow">
+        <div><strong>Extract</strong><span>English &amp; Kannada OCR with source highlights</span></div>
+        <div><strong>Verify</strong><span>Legal Cell review with cryptographic evidence binding</span></div>
+        <div><strong>Enforce</strong><span>Wing assignment, contempt risk &amp; e-Office handoff</span></div>
+      </div>
+    </section>
+    <section id="home-telemetry" class="telemetry-grid" aria-label="Live compliance status" hidden>
+      <a class="telemetry-card" href="/register">
+        <span class="telemetry-label">Tracked BDA directions</span>
+        <strong class="telemetry-value" id="stat-total">—</strong>
+        <span class="telemetry-sub" id="stat-wings">Verified register</span>
+      </a>
+      <a class="telemetry-card telemetry-danger" href="/oversight#verified">
+        <span class="telemetry-label">Overdue · Contempt risk</span>
+        <strong class="telemetry-value" id="stat-overdue">—</strong>
+        <span class="telemetry-sub">Immediate Legal Cell review</span>
+      </a>
+      <a class="telemetry-card telemetry-warn" href="/alerts">
+        <span class="telemetry-label">Active escalation alerts</span>
+        <strong class="telemetry-value" id="stat-alerts">—</strong>
+        <span class="telemetry-sub">Officer &amp; Legal Cell notices</span>
+      </a>
+      <a class="telemetry-card telemetry-accent" href="/oversight#public">
+        <span class="telemetry-label">2025 HC archive indexed</span>
+        <strong class="telemetry-value" id="stat-archive">—</strong>
+        <span class="telemetry-sub">Disposed BDA judgments</span>
+      </a>
     </section>
     <p id="identity-status" role="status"></p>
 

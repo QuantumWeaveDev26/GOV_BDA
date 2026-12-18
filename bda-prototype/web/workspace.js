@@ -156,13 +156,47 @@
       get('upload').files = e.dataTransfer.files;
       get('upload').dispatchEvent(new Event('change'));
     };
-    const response = await fetch('/api/register');
-    if (!response.ok || !get('results').hidden) return;
-    const {directions} = await response.json();
-    for (const row of directions.sort((a,b) => b.updated_at.localeCompare(a.updated_at)).slice(0,4)) {
-      const item = make('a', row.case_reference);
+    const [regRes, ovRes, alertRes, pubRes] = await Promise.all([
+      fetch('/api/register'),
+      fetch('/api/oversight'),
+      fetch('/api/alerts'),
+      fetch('/api/public-orders').catch(() => null),
+    ]);
+    if (ovRes.ok && get('home-telemetry')) {
+      const ov = await ovRes.json();
+      get('stat-total').textContent = ov.totals.open;
+      get('stat-wings').textContent = `${ov.by_wing.length} active BDA wings`;
+      get('stat-overdue').textContent = ov.totals.overdue;
+      if (alertRes.ok) {
+        const al = await alertRes.json();
+        get('stat-alerts').textContent = al.alerts.length;
+      }
+      if (pubRes && pubRes.ok) {
+        const pub = await pubRes.json();
+        get('stat-archive').textContent = Array.isArray(pub) ? pub.length : '—';
+      }
+      get('home-telemetry').hidden = false;
+    }
+    if (!regRes.ok || !get('results').hidden) return;
+    const {directions} = await regRes.json();
+    const priorityRank = {overdue: 0, due_today: 1, due_soon: 2, scheduled: 3, unconfirmed: 4, closed: 5};
+    const topRows = [...directions]
+      .sort((a, b) => (priorityRank[a.due_state] ?? 9) - (priorityRank[b.due_state] ?? 9) || (a.due_date || '9999').localeCompare(b.due_date || '9999'))
+      .slice(0, 6);
+    for (const row of topRows) {
+      const item = make('a', '', 'recent-row');
       item.href = '/register#direction-' + row.id;
-      item.append(make('span', row.wing), make('span', row.due_date ?? 'Date unconfirmed'));
+      const primary = make('div', '', 'recent-primary');
+      primary.append(make('strong', row.case_reference));
+      const excerpt = row.direction.length > 105 ? row.direction.slice(0, 105) + '…' : row.direction;
+      primary.append(make('span', excerpt, 'recent-excerpt'));
+      const meta = make('div', '', 'recent-meta');
+      meta.append(make('span', row.wing, 'pill pill-wing'));
+      if (row.layout_name) meta.append(make('span', row.layout_name, 'pill pill-layout'));
+      const badgeClass = row.due_state === 'overdue' ? 'pill pill-danger' : row.due_state === 'due_soon' || row.due_state === 'due_today' ? 'pill pill-warn' : 'pill pill-muted';
+      const badgeText = row.due_state === 'overdue' ? `Overdue · ${row.due_date}` : row.due_date ? `Due · ${row.due_date}` : 'Date pending';
+      meta.append(make('span', badgeText, badgeClass));
+      item.append(primary, meta);
       get('recent-items').append(item);
     }
     get('recent').hidden = !directions.length;

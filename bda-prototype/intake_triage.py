@@ -126,7 +126,7 @@ def _collect_matches(pages, pattern, *, limit=6, group=0, exclude=None):
 
 def _ignore_layout(value):
     folded = value.casefold()
-    return folded in {"the layout", "said layout", "this layout", "such layout", "same layout", "a layout"} or len(value) < 6
+    return folded in {"the layout", "said layout", "this layout", "such layout", "same layout", "a layout", "bda layout"} or len(value) < 6
 
 
 def extract_case_metadata(pages):
