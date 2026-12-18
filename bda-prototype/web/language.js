@@ -43,7 +43,7 @@
 
   const entries = `
 Bangalore Development Authority|ಬೆಂಗಳೂರು ಅಭಿವೃದ್ಧಿ ಪ್ರಾಧಿಕಾರ
-Demo workspace|ಪ್ರಾತ್ಯಕ್ಷಿಕೆ
+BDA Legal Cell|ಬಿಡಿಎ ಕಾನೂನು ಕೋಶ
 Local workspace|ಸ್ಥಳೀಯ ಕಾರ್ಯಸ್ಥಳ
 Local document processing|ಸ್ಥಳೀಯ ದಾಖಲೆ ಸಂಸ್ಕರಣೆ
 Optional external AI|ಐಚ್ಛಿಕ ಬಾಹ್ಯ ಎಐ
@@ -287,7 +287,7 @@ View staging JSON Schema|ಪರೀಕ್ಷಾ JSON ಸ್ಕೀಮಾ ನೋಡ
     const rules = [
       [/^Page (\d+) · cited$/, 'ಪುಟ $1 · ಉಲ್ಲೇಖಿತ'],
       [/^Page (\d+)$/, 'ಪುಟ $1'],
-      [/^Local demo register · Updated (\S+) at (.+) IST$/, 'ಸ್ಥಳೀಯ ಪ್ರಾತ್ಯಕ್ಷಿಕೆ · ನವೀಕರಣ $1, $2 IST'],
+      [/^BDA compliance register · Updated (\S+) at (.+) IST$/, 'ಬಿಡಿಎ ಅನುಪಾಲನಾ ರಿಜಿಸ್ಟರ್ · ನವೀಕರಣ $1, $2 IST'],
       [/^Candidate (D\d+)$/, 'ನಿರ್ದೇಶನ $1'],
       [/^(\d+) pages? · (\d+) candidates · (\d+) reviewed$/, '$1 ಪುಟ · $2 ನಿರ್ದೇಶನಗಳು · $3 ಪರಿಶೀಲಿಸಲಾಗಿದೆ'],
       [/^Party mentioned: (.+)$/, 'ಉಲ್ಲೇಖಿತ ಪಕ್ಷ: $1'],

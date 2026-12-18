@@ -125,7 +125,7 @@ class DeadlineAlerts:
                 raise RegisterError("This alert is unavailable. Refresh your alerts.", status=404)
             if row["acknowledged_at"]:
                 return dict(row)
-            values = {"acknowledged_at": timestamp(), "acknowledged_by": account["username"] if account else "Demo operator"}
+            values = {"acknowledged_at": timestamp(), "acknowledged_by": account["username"] if account else "Legal Cell reviewer"}
             db.execute(f"UPDATE {table} SET acknowledged_at = :acknowledged_at, acknowledged_by = :acknowledged_by WHERE id = :id",
                        dict(values, id=alert_id))
             return values

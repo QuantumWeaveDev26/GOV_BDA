@@ -149,7 +149,7 @@ def render_report(register, record_id, account):
     reference, records, captured = register.case_report(record_id)
     links = next(record["case_links"] for record in records if record["id"] == record_id)
     link_content = f"<ul>{''.join(related_case(link) for link in links)}</ul>" if links else "<p>No related cases recorded.</p>"
-    scope = f"Local pilot register · Prepared by {text(account['username'])}" if account else "Local demo register"
+    scope = f"BDA pilot register · Prepared by {text(account['username'])}" if account else "BDA compliance register"
     directions = "".join(direction_section(record) for record in records)
     return f"""<!doctype html>
 <html lang="en">

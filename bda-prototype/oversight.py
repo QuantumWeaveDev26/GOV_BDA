@@ -102,7 +102,7 @@ def dashboard(register, account, query, today=None):
     rows.sort(key=lambda row: (risk_order.index(row["risk_level"]), -row["risk_score"], tuple(PRIORITIES).index(row["due_state"]), row["due_date"] or "", row["id"]))
     detail_allowed = role not in OVERSIGHT_ROLES
     scope = {
-        "demo": "Local demo register", "reviewer": "Legal Cell register", "officer": "Your assigned directions",
+        "demo": "BDA compliance register", "reviewer": "Legal Cell register", "officer": "Your assigned directions",
         "panel_advocate": "Your assigned cases",
         "commissioner": "Commissioner overview", "wing_head": f"Wing overview · {wing}",
     }[role]

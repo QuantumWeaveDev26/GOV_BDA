@@ -142,7 +142,7 @@
   document.addEventListener('DOMContentLoaded', async () => {
     const identity = await window.bdaIdentity;
     const account = identity.account;
-    label.textContent = account ? ({reviewer:'Legal Cell Reviewer', officer:'Wing Officer'}[account.role] || account.role.replaceAll('_', ' ')) : identity.mode === 'demo' ? 'Demo workspace' : 'Session unavailable';
+    label.textContent = account ? ({reviewer:'Legal Cell Reviewer', officer:'Wing Officer'}[account.role] || account.role.replaceAll('_', ' ')) : identity.mode === 'demo' ? 'BDA Legal Cell' : 'Session unavailable';
     mode.textContent = identity.ai_available ? 'Optional external AI' : 'Local document processing';
     if (!get('drop')) return;
     get('paper-art').append(icon('upload'));

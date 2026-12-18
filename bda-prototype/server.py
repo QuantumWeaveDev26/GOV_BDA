@@ -550,7 +550,7 @@ class ReviewHandler(BaseHTTPRequestHandler):
                 account = self.require_account(reviewer=True)
                 payload = self.read_json()
                 digest, candidate = verify_evidence(self.server.evidence_secret, payload)
-                actor = account["username"] if account else "Demo operator"
+                actor = account["username"] if account else "Legal Cell reviewer"
                 self.json(201, self.server.register.save_review(digest, candidate, actor, payload))
                 return
             if support_path and support_path.group(2) is None:
