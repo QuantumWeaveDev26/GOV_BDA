@@ -142,8 +142,13 @@ async function generateBrief() {
     const brief = await response.json();
     if (!response.ok) throw new Error(brief.error);
     byId('brief-headline').textContent = brief.headline;
-    const modeLabel = brief.mode === 'openai' ? `OpenAI · ${brief.model}` : 'Verified register summary';
-    byId('brief-meta').textContent = `${modeLabel} · ${brief.scope} · As of ${brief.as_of} IST`;
+    const isKn = brief.language === 'kn';
+    const modeLabel = brief.mode === 'openai'
+      ? `OpenAI · ${brief.model}`
+      : (isKn ? 'ದೃಢೀಕರಿಸಿದ ರಿಜಿಸ್ಟರ್ ಸಾರಾಂಶ' : 'Verified register summary');
+    byId('brief-meta').textContent = `${modeLabel} · ${brief.scope} · ${brief.as_of} IST`;
+    if (byId('brief-risks-title')) byId('brief-risks-title').textContent = isKn ? 'ಪ್ರಮುಖ ಅಪಾಯದ ಸೂಚನೆಗಳು' : 'Key risk signals';
+    if (byId('brief-checks-title')) byId('brief-checks-title').textContent = isKn ? 'ಶಿಫಾರಸು ಮಾಡಿದ ಪರಿಶೀಲನೆಗಳು' : 'Recommended verification checks';
     byId('brief-risks').replaceChildren(...brief.key_risks.map(text => element('li', text)));
     byId('brief-checks').replaceChildren(...brief.recommended_checks.map(text => element('li', text)));
     byId('brief-disclaimer').textContent = brief.disclaimer;

@@ -32,7 +32,7 @@ WING_OFFICERS = {
 LAYOUT_CANONICAL = (
     (re.compile(r"\barka[vw]a(?:th|t)[iy]\s+layout\b", re.I), "Arkavathy Layout"),
     (re.compile(r"\b(?:nadaprabhu\s+)?kempe\s*gowda\s+layout\b", re.I), "Nadaprabhu Kempegowda Layout"),
-    (re.compile(r"\bsir\.?\s*m\.?\s*vish?w?esh?wara?i?y?a?h?\s+layout\b", re.I), "Sir M. Visvesvaraya Layout"),
+    (re.compile(r"\bsir\.?\s*m\.?\s*vi(?:sh|s)?[vw]?e(?:sh|s)?wara(?:i|y)?a?h?\s+layout\b", re.I), "Sir M. Visvesvaraya Layout"),
     (re.compile(r"\b(?:dr\.?\s*(?:k\.?\s*)?)?shivarama?\s*karan?th\s+layout\b", re.I), "Dr. K. Shivaram Karanth Layout"),
 )
 

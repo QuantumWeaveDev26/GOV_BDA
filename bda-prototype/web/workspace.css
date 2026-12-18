@@ -309,3 +309,8 @@ html[lang=kn] .month strong {font-size:11px;overflow-wrap:anywhere}
 .app-bar .app-product {letter-spacing:.085em}
 .product-tagline {color:var(--muted);font-weight:500}
 @media(max-width:365px){.app-bar strong.app-product {display:block;font-size:13px}}
+#export-csv {display:inline-flex;align-items:center;padding:8px 14px;border:1px solid var(--accent);border-radius:7px;color:var(--accent);background:#f2f9f5;font:600 14px/1.2 inherit;text-decoration:none;white-space:nowrap}
+#export-csv:hover {background:var(--accent);color:white}
+#nic-dialog .actions {display:flex;align-items:center;gap:14px;margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+#nic-dialog .actions form {margin:0;padding:0;border:0}
+#nic-dialog #nic-download {display:inline-flex;align-items:center;padding:9px 15px;border-radius:7px;background:var(--accent);color:white;text-decoration:none;font-weight:600}

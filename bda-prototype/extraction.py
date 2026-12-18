@@ -148,9 +148,13 @@ KANNADA_OCR_FIXES = (
 )
 
 
+CONTROL_CHARS = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
+
+
 def normalize_kannada_ocr(text):
     """Normalize known Tesseract Kannada OCR glyph confusions while preserving legal wording."""
-    cleaned = text.replace("\u200c", "").replace("\u200d", "")
+    cleaned = text.replace("\u200c", "").replace("\u200d", "").replace("\x02", "-")
+    cleaned = CONTROL_CHARS.sub("", cleaned)
     for pattern, replacement in KANNADA_OCR_FIXES:
         cleaned = pattern.sub(replacement, cleaned)
     return cleaned

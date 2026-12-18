@@ -12,8 +12,8 @@ from unittest.mock import MagicMock, patch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from extraction import normalize_kannada_ocr
-from ingest_bda_archive import ingest_order_into_register
+from extraction import clean_page, normalize_kannada_ocr
+from ingest_bda_archive import canonical_layout_name, ingest_order_into_register
 from notification_delivery import deliver_with_fallback, notify_assignment, send_smtp_email
 from pilot_access import PilotAccounts, PilotSessions, protect_mfa_secret, unprotect_mfa_secret
 from register import Register, RegisterError
@@ -195,6 +195,9 @@ class HardeningTests(unittest.TestCase):
         self.assertIn("ಸ್ವೀಕರಿಸಿದ ದಿನದಿಂದ", fixed)
         self.assertIn("ನಿರ್ದೇಶಿಸಲಾಗಿದೆ", fixed)
         self.assertNotIn("\u200c", fixed)
+        self.assertEqual("Annexure-D respondent-BDA", clean_page("Annexure\x02D respondent\x02BDA\x07"))
+        for variant in ("Sir M.Viveshwaraiah Layout", "Sir.M.Vishveswaraiah Layout", "Sir M. Visvesvaraya Layout"):
+            self.assertEqual("Sir M. Visvesvaraya Layout", canonical_layout_name(variant))
 
     def test_register_csv_export_utf8_bom_formula_safety_and_wing_filter(self):
         with tempfile.TemporaryDirectory() as directory:
