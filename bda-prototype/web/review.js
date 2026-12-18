@@ -329,6 +329,14 @@ async function analyze(file, name, intake = null) {
       const section = document.createElement('details');
       section.append(makeElement('summary', 'Page ' + scan.page + ' · confidence ' + scan.confidence + '/100'),
                      sourceLink('Open original page', scan.page), makeElement('p', scan.text || 'No text recovered'));
+      if (scan.kannada_suggestions?.length) {
+        const hints = makeElement('ul', '');
+        hints.lang = 'kn';
+        for (const hint of scan.kannada_suggestions) {
+          hints.append(makeElement('li', hint.observed + ' → ' + hint.suggested));
+        }
+        section.append(makeElement('strong', 'Suggested Kannada readings · check against the original'), hints);
+      }
       return section;
     }));
     renderCaseMetadata();

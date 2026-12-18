@@ -3,3 +3,6 @@ Pillow==13.0.0
 reportlab==4.5.1
 pypdf==6.21.4
 charset-normalizer==3.5.3
+pywin32==312; sys_platform == "win32"
+pyotp==2.9.0
+duckdb==2.0.1

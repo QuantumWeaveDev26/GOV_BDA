@@ -20,6 +20,7 @@ def build():
     metrics += metric("Target directions", cases["direction"])
     metrics += metric("Period and trigger", cases["deadline"])
     metrics += metric("Kannada phrases", scans["totals"]["phrase_hits"])
+    metrics += metric("With suggested readings", scans["totals"]["suggested_phrase_hits"])
     metrics += metric("Survey numbers found", scans["totals"]["survey_hits"])
     cards = []
     for label, score in zip(json.loads(MANIFEST.read_text(encoding="utf8")), scans["scores"], strict=True):
@@ -59,6 +60,8 @@ def build():
     <details><summary>Inspect mismatches and missing fields</summary><table><tr><th>Index</th><th>Extracted</th>
     <th>Index date</th><th>Extracted date</th></tr>{exceptions}</table></details>
     <h2>Kannada annexures</h2><p>One page per National Green Tribunal annexure. These filings include other Karnataka agencies.
+    The assisted score simulates accepting every proposed reading. Badges reflect the original OCR.
+    The source transcript and legal fields stay unchanged until human review.
     The tests check two selected phrases per page and selected survey numbers on labelled pages.
     A match anywhere on the page counts. Additional numbers are unscored. Confidence is the OCR engine’s estimate.
     These checks do not measure full transcription accuracy, deadline accuracy or legal correctness.</p>

@@ -13,6 +13,7 @@ from pypdfium2.raw import FPDF_ERR_PASSWORD
 
 
 MAX_BYTES = 20 * 1024 * 1024
+OCR_MAX_EDGE = 3500
 MAX_PAGES = 100
 MIN_PAGE_TEXT = 35
 PDFIUM_LOCK = Lock()
@@ -506,7 +507,7 @@ def local_transcripts(data, numbers):
     script = Path(__file__).with_name("local_ocr.cjs")
     for start in range(0, len(numbers), 4):
         with PDFIUM_LOCK, pdfium.PdfDocument(data) as document:
-            images = render_page_images(document, numbers[start:start + 4], 2600, "PNG")
+            images = render_page_images(document, numbers[start:start + 4], OCR_MAX_EDGE, "PNG")
         try:
             result = subprocess.run(["node", str(script)], input=json.dumps(images).encode(),
                                     capture_output=True, check=True, timeout=150)
@@ -580,7 +581,9 @@ def extract_order(data, *, model=None, scan_page=None, local_ocr=False, full_ocr
                 raise OrderError("Select an existing page for local OCR.")
             numbers = [scan_page]
         for number, wording, confidence, blocks in local_transcripts(data, numbers):
-            ocr_review.append({"page": number, "confidence": confidence, "text": wording, "blocks": blocks})
+            from kannada_model import suggest
+            ocr_review.append({"page": number, "confidence": confidence, "text": wording, "blocks": blocks,
+                               "kannada_suggestions": suggest(wording)})
             if wording:
                 pages[number - 1].update(text=wording, method="ocr")
             else:

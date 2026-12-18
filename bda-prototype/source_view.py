@@ -1,6 +1,6 @@
 """Render one local PDF page and its word coordinates for reviewer inspection."""
 import re
-from extraction import MAX_PAGES, PDFIUM_LOCK, OrderError, pdfium, render_page_images
+from extraction import OCR_MAX_EDGE, MAX_PAGES, PDFIUM_LOCK, OrderError, pdfium, render_page_images
 
 
 def page_preview(data, number):
@@ -33,7 +33,7 @@ def page_preview(data, number):
                 text.close()
                 page.close()
             image = render_page_images(document, [number], 1650, "JPEG")[number]
-            scale = min(3.0, 2600 / max(width, height))
+            scale = min(3.0, OCR_MAX_EDGE / max(width, height))
             return {"image": image, "words": words, "ocr_size": [width*scale, height*scale]}
     except pdfium.PdfiumError as exc:
         raise OrderError("Unable to render this PDF page.") from exc

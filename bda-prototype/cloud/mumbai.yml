@@ -1,0 +1,80 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Private BDA Windows staging host with Systems Manager access in Mumbai
+Parameters:
+  Vpc:
+    Type: AWS::EC2::VPC::Id
+  PrivateSubnet:
+    Type: AWS::EC2::Subnet::Id
+  EndpointSecurityGroup:
+    Type: AWS::EC2::SecurityGroup::Id
+    Description: Dedicated security group on the SSM and ssmmessages interface endpoints
+  Image:
+    Type: AWS::EC2::Image::Id
+    Description: Approved private Windows 2022 x64 image with SSM Agent and offline BDA bundle
+Mappings:
+  Mumbai:
+    ap-south-1:
+      Compute: m6i.large
+Resources:
+  AgentRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: ec2.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - !Sub arn:${AWS::Partition}:iam::aws:policy/AmazonSSMManagedInstanceCore
+  Profile:
+    Type: AWS::IAM::InstanceProfile
+    Properties:
+      Roles: [!Ref AgentRole]
+  PrivateAccess:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: BDA endpoint HTTPS only
+      VpcId: !Ref Vpc
+      SecurityGroupEgress:
+        - IpProtocol: tcp
+          FromPort: 443
+          ToPort: 443
+          DestinationSecurityGroupId: !Ref EndpointSecurityGroup
+  AllowAgent:
+    Type: AWS::EC2::SecurityGroupIngress
+    Properties:
+      GroupId: !Ref EndpointSecurityGroup
+      IpProtocol: tcp
+      FromPort: 443
+      ToPort: 443
+      SourceSecurityGroupId: !GetAtt PrivateAccess.GroupId
+  Host:
+    Type: AWS::EC2::Instance
+    DependsOn: AllowAgent
+    Properties:
+      ImageId: !Ref Image
+      InstanceType: !FindInMap [Mumbai, !Ref 'AWS::Region', Compute]
+      IamInstanceProfile: !Ref Profile
+      MetadataOptions:
+        HttpTokens: required
+        HttpPutResponseHopLimit: 1
+      NetworkInterfaces:
+        - DeviceIndex: '0'
+          AssociatePublicIpAddress: false
+          SubnetId: !Ref PrivateSubnet
+          GroupSet: [!GetAtt PrivateAccess.GroupId]
+      BlockDeviceMappings:
+        - DeviceName: /dev/sda1
+          Ebs:
+            Encrypted: true
+            VolumeType: gp3
+            VolumeSize: 80
+            DeleteOnTermination: false
+      Tags:
+        - Key: Name
+          Value: BDA-staging
+Outputs:
+  InstanceId:
+    Value: !Ref Host

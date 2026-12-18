@@ -36,7 +36,11 @@ def measure(row, result):
         field = field.replace("ನ೦", "ನಂ")
         for s in re.findall(r"\d+(?:\s*/\s*\d+)?", field):
             actual.add("".join(str(unicodedata.decimal(c)) if c.isdecimal() else c for c in s if not c.isspace()))
-    return dict(phrase_hits=hits, confidence=scan["confidence"],
+    from kannada_model import suggest, preview
+    proposals = suggest(scan["text"])
+    assisted = normalize(preview(scan["text"], proposals))
+    return dict(suggested_phrase_hits=[normalize(t) in assisted for t in row["phrases"]],
+                suggestion_count=len(proposals), phrase_hits=hits, confidence=scan["confidence"],
                 survey_hits=[s in actual for s in row["surveys"]],
                 extra_numbers=sorted(actual.difference(row["surveys"])) if row["surveys"] else [],
                 warnings=result["warnings"])
@@ -104,7 +108,7 @@ def run(download=False, rescore=False):
         scores.append(dict(name=name, case=row["case"], annexure=row["annexure"], **score))
         print(name, score["phrase_hits"], score["survey_hits"], flush=True)
     totals = {}
-    for field in ("phrase_hits", "survey_hits"):
+    for field in ("phrase_hits", "suggested_phrase_hits", "survey_hits"):
         checks = [hit for score in scores for hit in score[field]]
         totals[field] = [sum(checks), len(checks)]
     print(totals)

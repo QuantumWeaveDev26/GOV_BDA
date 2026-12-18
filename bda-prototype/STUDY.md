@@ -6,7 +6,7 @@ The first 20 orders sorted by document SHA-256 were checked using selected wordi
 
 The separate Kannada set contains one page each from 21 annexures across 11 public National Green Tribunal filings. See fixtures/tribunal_scans.json for URLs, SHA-256, one-based PDF pages and labels. EA 10/2023 annexure N was rotated clockwise for OCR. The selection includes BDA material and other Karnataka records. It does not establish performance on High Court annexures.
 
-Local OCR matched 34 of 42 selected Kannada phrases after NFC, whitespace and joiner normalization. Structured extraction found all 17 selected survey references across five pages, counting a repeated number once per page. Three additional numbers on scan 07 were unscored. These are developer-selected checks. They do not measure character accuracy or precision. Visually check the land index and gazette in particular.
+The original local OCR matched 34 of 42 selected Kannada phrases after NFC, whitespace and joiner normalization. Structured extraction found all 17 selected survey references across five pages, counting a repeated number once per page. Three additional numbers on scan 07 were unscored. These are developer-selected checks. They do not measure character accuracy or precision. Visually check the land index and gazette in particular.
 
 ### Reproduce
 
@@ -24,3 +24,11 @@ Open data/scan-study/index.html locally. Keep the full study folder together. Us
 ### Validation still required
 
 Use a separate, unseen set of approved BDA orders and scanned annexures. Record independently labelled directions, dates, triggering events, action types and expected officer assignments. Demonstrate MFA, upload, correction, approval, assignment, escalation, action proof, eFile export and audit recovery in the target environment. Record the environment, build hash, reviewer role, deviations and sign-off. Local tests cannot establish operational readiness or the TRL 7 eligibility stated in the BDA brief.
+
+## Mumbai candidate build
+
+The larger 3500-pixel render limit recovered two printed Kannada terms on the land index. Raw OCR found 36/42 selected phrases (85.7%). Applying every suggestion in a scoring simulation found 37/42 (88.1%). All 17 selected survey references were present. Five phrase checks still fail even with suggestions. All 21 pages were reprocessed. These scores describe only the selected checks on this development set.
+
+The bilingual Tesseract weights are unchanged. A separate logistic ranker scores candidate readings of common Kannada administrative terms. Run python train_kannada.py to reproduce its 345 training examples from curated pairs, synthetic character substitutions and negative examples. No order text is sent to an external model. The reviewer can compare suggestions with the raw OCR transcript. These hints do not change evidence, extracted deadlines, direction text or registration. The 20 proposed term readings have not been individually validated by a reviewer.
+
+The Windows bundle installed locally with no package index, passed a real scan check with a temporary MFA reviewer, and the CloudFormation template passed cfn-lint for ap-south-1. No AWS account, private AMI, endpoints, regional logs, cloud restore or operational pilot have been verified. See cloud/README.md.
