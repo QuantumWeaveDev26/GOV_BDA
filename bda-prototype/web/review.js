@@ -374,25 +374,35 @@ upload.addEventListener('change', () => {
   if (files.length) analyze(files[0], files[0].name);
 });
 
-const trySample = byId('try-sample');
+const samples = [
+  [byId('try-sample'), '/sample.pdf', 'sample-order.pdf', false],
+  [byId('try-scan'), '/sample-scan.pdf', 'sample-bilingual-scan.pdf', true],
+];
 window.bdaIdentity.then(identity => {
-  trySample.hidden = !(identity.mode === 'demo' || identity.account?.role === 'reviewer');
+  const allowed = identity.mode === 'demo' || identity.account?.role === 'reviewer';
+  for (const [button] of samples) button.hidden = !allowed;
 }).catch(() => {});
-trySample.addEventListener('click', async () => {
-  byId('error').hidden = true;
-  trySample.disabled = true;
-  try {
-    const response = await fetch('/sample.pdf');
-    if (!response.ok) throw new Error('Unable to load the sample order.');
-    await analyze(await response.blob(), 'sample-order.pdf');
-    if (!byId('results').hidden) byId('results').scrollIntoView({behavior: 'smooth'});
-  } catch (error) {
-    byId('error').textContent = error.message;
-    byId('error').hidden = false;
-  } finally {
-    trySample.disabled = false;
-  }
-});
+for (const [button, path, name, scanned] of samples) {
+  button.addEventListener('click', async () => {
+    byId('error').hidden = true;
+    for (const [other] of samples) other.disabled = true;
+    try {
+      const response = await fetch(path);
+      if (!response.ok) throw new Error('Unable to load the sample order.');
+      if (scanned && !useOpenAI.checked) {
+        byId('local-ocr').checked = true;
+        syncOCR();
+      }
+      await analyze(await response.blob(), name);
+      if (!byId('results').hidden) byId('results').scrollIntoView({behavior: 'smooth'});
+    } catch (error) {
+      byId('error').textContent = error.message;
+      byId('error').hidden = false;
+    } finally {
+      for (const [other] of samples) other.disabled = false;
+    }
+  });
+}
 
 sample.addEventListener('click', async () => {
   try {

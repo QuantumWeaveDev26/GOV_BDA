@@ -246,12 +246,12 @@ details[open] > summary { margin-bottom: 12px; }
 .drop p { font-size: 13.5px; color: var(--muted); margin: 6px 0 22px; }
 #choose { padding: 11px 28px; font-size: 14.5px; }
 .drop-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 18px; margin-top: 10px; }
-#sample, #try-sample {
+#sample, #try-sample, #try-scan {
   color: var(--accent); background: transparent; border: none; box-shadow: none;
   padding: 6px 4px; font-size: 13.5px; font-weight: 600;
 }
-#sample:hover, #try-sample:hover { text-decoration: underline; background: transparent; }
-#sample:focus-visible, #try-sample:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+#sample:hover, #try-sample:hover, #try-scan:hover { text-decoration: underline; background: transparent; }
+#sample:focus-visible, #try-sample:focus-visible, #try-scan:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
 
 .settings { display: flex; flex-direction: column; gap: 15px; min-width: 0; padding: 4px 0; }
 .settings h2 { padding-bottom: 13px; border-bottom: 1px solid var(--line); font-size: 16px; }

@@ -65,6 +65,7 @@ STATIC = {
     "/identity.js": ("web/identity.js", "text/javascript; charset=utf-8"),
     "/signin.js": ("web/signin.js", "text/javascript; charset=utf-8"),
     "/sample.pdf": ("fixtures/sample-order.pdf", "application/pdf"),
+    "/sample-scan.pdf": ("fixtures/ocr-bilingual.pdf", "application/pdf"),
     "/favicon.svg": ("web/favicon.svg", "image/svg+xml"),
     "/favicon.ico": ("web/favicon.svg", "image/svg+xml"),
     "/fonts/NotoSansKannada-Regular.woff2": ("web/fonts/NotoSansKannada-Regular.woff2", "font/woff2"),
@@ -253,7 +254,7 @@ class ReviewHandler(BaseHTTPRequestHandler):
         self.json(200, packet, (("Content-Disposition", 'attachment; filename="BDA-direction.json"'),))
 
     def _handle_pilot_page_access(self):
-        if self.server.pilot and self.path in {"/", "/register", "/alerts", "/oversight", "/signin", "/sample.pdf"}:
+        if self.server.pilot and self.path in {"/", "/register", "/alerts", "/oversight", "/signin", "/sample.pdf", "/sample-scan.pdf"}:
             account = self.server.pilot.account(self.token())
             if self.path == "/signin" and account:
                 self.redirect("/oversight" if account["role"] in OVERSIGHT_ROLES else "/register")
@@ -270,7 +271,7 @@ class ReviewHandler(BaseHTTPRequestHandler):
             if self.path in {"/", "/alerts"} and account["role"] == "panel_advocate":
                 self.redirect("/register")
                 return True
-            if self.path == "/sample.pdf" and account["role"] != "reviewer":
+            if self.path in {"/sample.pdf", "/sample-scan.pdf"} and account["role"] != "reviewer":
                 raise RegisterError("This action requires a reviewer account.", status=403)
         elif self.path == "/signin":
             self.redirect("/")

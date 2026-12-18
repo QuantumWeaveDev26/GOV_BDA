@@ -276,6 +276,75 @@ Officer & Legal Cell notices|ಅಧಿಕಾರಿ ಮತ್ತು ಕಾನೂ�
 2025 HC archive indexed|2025ರ ಉಚ್ಚ ನ್ಯಾಯಾಲಯ ಸಂಗ್ರಹ
 Disposed BDA judgments|ಇತ್ಯರ್ಥಗೊಂಡ ಬಿಡಿಎ ತೀರ್ಪುಗಳು
 Try sample order|ಮಾದರಿ ಆದೇಶ ಪ್ರಯತ್ನಿಸಿ
+Try scanned Kannada sample|ಸ್ಕ್ಯಾನ್ ಮಾಡಿದ ಕನ್ನಡ ಮಾದರಿ ಪ್ರಯತ್ನಿಸಿ
+Estate Management|ಎಸ್ಟೇಟ್ ನಿರ್ವಹಣೆ
+Export CSV|CSV ಪಡೆಯಿರಿ
+Open|ತೆರೆದಿದೆ
+In progress|ಪ್ರಗತಿಯಲ್ಲಿದೆ
+Completed|ಪೂರ್ಣಗೊಂಡಿದೆ
+Superseded|ಬದಲಾಯಿಸಲಾಗಿದೆ
+Assignment|ನಿಯೋಜನೆ
+Deadline basis|ಗಡುವಿನ ಆಧಾರ
+Case filing date|ಪ್ರಕರಣ ದಾಖಲಾತಿ ದಿನಾಂಕ
+Unconfirmed|ದೃಢಪಟ್ಟಿಲ್ಲ
+Reviewed by|ಪರಿಶೀಲಿಸಿದವರು
+Calendar calculation|ಕ್ಯಾಲೆಂಡರ್ ಲೆಕ್ಕಾಚಾರ
+Decision pending|ನಿರ್ಧಾರ ಬಾಕಿ
+Legal review or limitation date|ಕಾನೂನು ಪರಿಶೀಲನೆ ಅಥವಾ ಪರಿಮಿತಿ ದಿನಾಂಕ
+Legal review reference|ಕಾನೂನು ಪರಿಶೀಲನೆಯ ಉಲ್ಲೇಖ
+Enter the officer or reviewer name recording this action.|ಈ ಕ್ರಮವನ್ನು ದಾಖಲಿಸುತ್ತಿರುವ ಅಧಿಕಾರಿ ಅಥವಾ ಪರಿಶೀಲಕರ ಹೆಸರು ನಮೂದಿಸಿ.
+Actions are recorded under your signed-in account.|ಕ್ರಮಗಳನ್ನು ನಿಮ್ಮ ಖಾತೆಯ ಹೆಸರಿನಲ್ಲಿ ದಾಖಲಿಸಲಾಗುತ್ತದೆ.
+Action note|ಕ್ರಮದ ಟಿಪ್ಪಣಿ
+Supporting reference|ಪೂರಕ ಉಲ್ಲೇಖ
+Save action|ಕ್ರಮ ಉಳಿಸಿ
+Related cases|ಸಂಬಂಧಿತ ಪ್ರಕರಣಗಳು
+Verify the related case number against an order, docket or Legal Cell reference before linking it.|ಸಂಪರ್ಕಿಸುವ ಮೊದಲು ಸಂಬಂಧಿತ ಪ್ರಕರಣ ಸಂಖ್ಯೆಯನ್ನು ಆದೇಶ, ಡಾಕೆಟ್ ಅಥವಾ ಕಾನೂನು ಕೋಶದ ಉಲ್ಲೇಖದೊಂದಿಗೆ ಪರಿಶೀಲಿಸಿ.
+Contempt petition|ನ್ಯಾಯಾಂಗ ನಿಂದನೆ ಅರ್ಜಿ
+Related pending case|ಸಂಬಂಧಿತ ಬಾಕಿ ಪ್ರಕರಣ
+Choose the verified relationship|ಪರಿಶೀಲಿತ ಸಂಬಂಧ ಆಯ್ಕೆಮಾಡಿ
+Verify a link|ಸಂಪರ್ಕ ಪರಿಶೀಲಿಸಿ
+Related case number|ಸಂಬಂಧಿತ ಪ್ರಕರಣ ಸಂಖ್ಯೆ
+Relationship|ಸಂಬಂಧ
+Verified by|ಪರಿಶೀಲಿಸಿದವರು
+Verify case link|ಪ್ರಕರಣ ಸಂಪರ್ಕ ದೃಢೀಕರಿಸಿ
+Withdraw a link|ಸಂಪರ್ಕ ಹಿಂಪಡೆಯಿರಿ
+Current case link|ಪ್ರಸ್ತುತ ಪ್ರಕರಣ ಸಂಪರ್ಕ
+Reason for withdrawal|ಹಿಂಪಡೆಯಲು ಕಾರಣ
+Withdrawn by|ಹಿಂಪಡೆದವರು
+Withdraw case link|ಪ್ರಕರಣ ಸಂಪರ್ಕ ಹಿಂಪಡೆಯಿರಿ
+No related cases have been verified.|ಯಾವುದೇ ಸಂಬಂಧಿತ ಪ್ರಕರಣ ಪರಿಶೀಲನೆಯಾಗಿಲ್ಲ.
+Action history|ಕ್ರಮಗಳ ಇತಿಹಾಸ
+Legal review recorded|ಕಾನೂನು ಪರಿಶೀಲನೆ ದಾಖಲಾಗಿದೆ
+Progress recorded|ಪ್ರಗತಿ ದಾಖಲಾಗಿದೆ
+Registered|ನೋಂದಾಯಿಸಲಾಗಿದೆ
+Reassigned|ಮರುನಿಯೋಜಿಸಲಾಗಿದೆ
+Deadline updated|ಗಡುವು ನವೀಕರಿಸಲಾಗಿದೆ
+Marked completed|ಪೂರ್ಣಗೊಂಡಿದೆ ಎಂದು ಗುರುತಿಸಲಾಗಿದೆ
+Deadline notices|ಗಡುವಿನ ಸೂಚನೆಗಳು
+Reviewer queue|ಪರಿಶೀಲಕರ ಸರದಿ
+Acknowledge|ಸ್ವೀಕೃತಿ ನೀಡಿ
+Acknowledged|ಸ್ವೀಕೃತಿ ನೀಡಲಾಗಿದೆ
+Legal review|ಕಾನೂನು ಪರಿಶೀಲನೆ
+Overdue escalation|ಗಡುವು ಮೀರಿದ ಉನ್ನತ ಸೂಚನೆ
+Contempt risk across open directions|ಬಾಕಿ ನಿರ್ದೇಶನಗಳಲ್ಲಿ ನ್ಯಾಯಾಂಗ ನಿಂದನೆಯ ಅಪಾಯ
+By wing|ವಿಭಾಗವಾರು
+By contempt risk|ನಿಂದನೆಯ ಅಪಾಯವಾರು
+By direction type|ನಿರ್ದೇಶನದ ಪ್ರಕಾರವಾರು
+By case age|ಪ್ರಕರಣದ ಅವಧಿವಾರು
+Total|ಒಟ್ಟು
+High risk|ಹೆಚ್ಚಿನ ಅಪಾಯ
+Needs date|ದಿನಾಂಕ ಬೇಕು
+Contempt link|ನಿಂದನೆ ಸಂಪರ್ಕ
+Risk level|ಅಪಾಯದ ಮಟ್ಟ
+Linked contempt petition|ಸಂಪರ್ಕಿತ ನಿಂದನೆ ಅರ್ಜಿ
+Active verified link to a contempt petition|ನ್ಯಾಯಾಂಗ ನಿಂದನೆ ಅರ್ಜಿಯೊಂದಿಗೆ ಸಕ್ರಿಯ ಪರಿಶೀಲಿತ ಸಂಪರ್ಕ
+Legal Cell decision (comply / extension / appeal) is pending|ಕಾನೂನು ಕೋಶದ ನಿರ್ಧಾರ (ಪಾಲನೆ / ಕಾಲಾವಕಾಶ / ಮೇಲ್ಮನವಿ) ಬಾಕಿ ಇದೆ
+Verified due date is within 7 days|ಪರಿಶೀಲಿತ ಗಡುವು 7 ದಿನಗಳೊಳಗಿದೆ
+Writ petition|ರಿಟ್ ಅರ್ಜಿ
+e-Office architecture|ಇ-ಕಚೇರಿ ವಿನ್ಯಾಸ
+Legal decision pending · review date not set|ಕಾನೂನು ನಿರ್ಧಾರ ಬಾಕಿ · ಪರಿಶೀಲನಾ ದಿನಾಂಕ ನಿಗದಿಯಾಗಿಲ್ಲ
+Open deadline alerts|ಬಾಕಿ ಗಡುವಿನ ಎಚ್ಚರಿಕೆಗಳು
+Awaiting acknowledgment|ಸ್ವೀಕೃತಿಗೆ ಕಾಯುತ್ತಿದೆ
 Authenticator-app sign-in|ದೃಢೀಕರಣ ಆ್ಯಪ್ ಮೂಲಕ ಪ್ರವೇಶ
 6-digit codes that can't be reused, with sessions that expire after 4 hours|ಮರುಬಳಕೆ ಮಾಡಲಾಗದ 6 ಅಂಕಿಯ ಕೋಡ್‌ಗಳು; ಅವಧಿ 4 ಗಂಟೆಗಳ ನಂತರ ಮುಕ್ತಾಯಗೊಳ್ಳುತ್ತದೆ
 Role-based access|ಪಾತ್ರ ಆಧಾರಿತ ಪ್ರವೇಶ
@@ -313,7 +382,6 @@ Unable to load the sample order.|ಮಾದರಿ ಆದೇಶವನ್ನು ಲ
   let language = 'en';
   try { if (localStorage.getItem('bda-language') === 'kn') language = 'kn'; } catch {}
   const originals = new WeakMap();
-  const dynamic = '#scope,#detail-title,#flags,#summary,#routing-summary,#routing-evidence,.queue-label,#queue .queue-empty,.agenda p,#deadlines li,#deadlines span,#risk-chart label,.mode,.user-label,button,summary,option,dt,dialog strong,dialog h2,#matches,#list-empty,#empty,#empty a,.telemetry-label,.telemetry-sub,#public-info,#layout-counts h2,#layout-counts p,#layout-counts span,#public-list article>span,#public-list article>strong,#public-list a,#public-list small,.order-empty h3,#ocr-pages strong,#pdf-status,#status,#view-switch a';
   function translate(value) {
     if (kannadaLabels.has(value)) return kannadaLabels.get(value);
     if (value.includes(' · ') && /^(Party mentioned: |Verify the responsible party|Wing cue: |Type cue: |Suggested routing: )/.test(value)) {
@@ -322,7 +390,18 @@ Unable to load the sample order.|ಮಾದರಿ ಆದೇಶವನ್ನು ಲ
     const rules = [
       [/^Page (\d+) · cited$/, 'ಪುಟ $1 · ಉಲ್ಲೇಖಿತ'],
       [/^Page (\d+)$/, 'ಪುಟ $1'],
-      [/^(\d+) active BDA wings?$/, '$1 ಸಕ್ರಿಯ ಬಿಡಿಎ ವಿಭಾಗಗಳು'],
+      [/^Reference: (.+)$/, 'ಉಲ್ಲೇಖ: $1'],
+      [/^Verified by (.+)$/, 'ಪರಿಶೀಲಿಸಿದವರು: $1'],
+      [/^Withdrawn by (.+)$/, 'ಹಿಂಪಡೆದವರು: $1'],
+      [/^(\d+) days? remaining$/, '$1 ದಿನ ಬಾಕಿ'],
+      [/^(\d+) days? overdue$/, '$1 ದಿನ ಗಡುವು ಮೀರಿದೆ'],
+      [/^Verified due date passed \((\d+)d overdue\)$/, 'ಪರಿಶೀಲಿತ ಗಡುವು ಮೀರಿದೆ ($1 ದಿನ)'],
+      [/^(Critical|High|Medium|Low) \((\d+)\)$/, (_, level, score) => (kannadaLabels.get(level) || level) + ' (' + score + ')'],
+      [/^Due (\d{4}-\d{2}-\d{2})$/, 'ಗಡುವು $1'],
+      [/^Created (.+)$/, 'ರಚನೆ $1'],
+      [/^(\S+) \+ (\d+) calendar (day|week|month)s? = (\S+)$/, (_, start, n, unit, end) => `${start} + ${n} ${{day: 'ದಿನ', week: 'ವಾರ', month: 'ತಿಂಗಳು'}[unit]} = ${end}`],
+      [/^Legal decision pending · review by (\S+)$/, 'ಕಾನೂನು ನಿರ್ಧಾರ ಬಾಕಿ · $1 ರೊಳಗೆ ಪರಿಶೀಲನೆ'],
+      [/^(\d+) active BDA wings?$/, (_, n) => n + (n === '1' ? ' ಸಕ್ರಿಯ ಬಿಡಿಎ ವಿಭಾಗ' : ' ಸಕ್ರಿಯ ಬಿಡಿಎ ವಿಭಾಗಗಳು')],
       [/^BDA compliance register · Updated (\S+) at (.+) IST$/, 'ಬಿಡಿಎ ಅನುಪಾಲನಾ ರಿಜಿಸ್ಟರ್ · ನವೀಕರಣ $1, $2 IST'],
       [/^Candidate (D\d+)$/, 'ನಿರ್ದೇಶನ $1'],
       [/^(\d+) pages? · (\d+) candidates · (\d+) reviewed$/, '$1 ಪುಟ · $2 ನಿರ್ದೇಶನಗಳು · $3 ಪರಿಶೀಲಿಸಲಾಗಿದೆ'],
@@ -343,6 +422,17 @@ Unable to load the sample order.|ಮಾದರಿ ಆದೇಶವನ್ನು ಲ
       [/^Karnataka High Court · Bengaluru · (\S+) to (\S+) · Official downloads .+$/, 'ಕರ್ನಾಟಕ ಉಚ್ಚ ನ್ಯಾಯಾಲಯ · ಬೆಂಗಳೂರು · $1 ರಿಂದ $2 ವರೆಗೆ · ಅಧಿಕೃತ ಪ್ರತಿಗಳು ಮತ್ತು ಸಾರ್ವಜನಿಕ ಸಂಗ್ರಹ. ಅಂದಾಜು ದಿನಾಂಕಗಳು. ಸ್ವೀಕೃತಿ ಮತ್ತು ಪಾಲನೆಯನ್ನು ಕಾನೂನು ಕೋಶ ಪರಿಶೀಲಿಸಬೇಕು.']
     ];
     for (const [pattern,replacement] of rules) if (pattern.test(value)) return value.replace(pattern,replacement);
+    // "Label: before → after" history lines
+    const change = /^([^:]{2,40}): (.+) → (.+)$/.exec(value);
+    if (change && kannadaLabels.has(change[1])) {
+      return `${kannadaLabels.get(change[1])}: ${translate(change[2]) || change[2]} → ${translate(change[3]) || change[3]}`;
+    }
+    // "A · B · C": translate the parts we know, keep names, dates and references as they are
+    if (value.includes(' · ')) {
+      const parts = value.split(' · ');
+      const translated = parts.map(part => translate(part) || part);
+      if (translated.some((part, index) => part !== parts[index])) return translated.join(' · ');
+    }
   }
   function paint(node, initial) {
     const el = node.parentElement;
@@ -350,7 +440,6 @@ Unable to load the sample order.|ಮಾದರಿ ಆದೇಶವನ್ನು ಲ
     const raw = node.nodeValue;
     let pair = originals.get(node);
     if (!pair || !pair.includes(raw)) {
-      if (!initial && !el.matches(dynamic)) return;
       const value = raw.trim();
       const target = translate(value);
       if (!target) return;

@@ -62,7 +62,7 @@ The Legal Cell can withdraw a link with a reason. The section retains the origin
 
 The [Alerts inbox](http://127.0.0.1:8765/alerts) uses India Standard Time. For an active direction with a verified compliance date, the assigned officer receives a notice when the deadline is within seven calendar days, due today or overdue. The Legal Cell receives an escalation when compliance is overdue. The Legal Cell also receives notices at the same intervals for separately verified legal review dates. Each notice has its own acknowledgment. The server checks dates every 30 seconds and refreshes the current notices when the inbox is opened.
 
-Acknowledgment records who saw a notice and when. It leaves the direction open for action. Reassignment, date changes and reopening start a new alert cycle. Closed, moved or replaced notices leave the inbox and remain in the case history. The inbox uses local in-app notices. BDA's approved SMS and email delivery channels are separate integration requirements. [Problem brief, p. 9](../media_to_upload1796695120.pdf#page=9)
+Acknowledgment records who saw a notice and when. It leaves the direction open for action. Reassignment, date changes and reopening start a new alert cycle. Closed, moved or replaced notices leave the inbox and remain in the case history. The inbox uses local in-app notices. BDA's approved SMS and email delivery channels are separate integration requirements. [Problem brief, p. 9](../Government-First-Call-2/problem-briefs/call2-government-centric-problem-pack.pdf#page=9)
 
 ## Review a projected date
 
@@ -107,6 +107,8 @@ Default text-only mode flags pages with little or no selectable text for manual 
 python -m pip install -r requirements-test.txt
 python -B -m unittest discover -s tests -v
 ```
+
+End-to-end tests (`tests/test_e2e.py`) drive the whole workflow in a browser: review the sample order, project and verify dates, register directions, record actions and a contempt link, open the case report, acknowledge alerts and check the overview, brief, exports and the Kannada register. A second run signs in with MFA as reviewer, officer, commissioner, wing head and panel advocate and checks what each role can see and do. They use the same Playwright setup as the smoke tests.
 
 Browser smoke tests (`tests/test_browser.py`) load every page in headless Chromium, in English and Kannada, and fail on any JavaScript error or missing file. They also run the sample order and check the phone layout. They are skipped unless Playwright is installed:
 

@@ -104,7 +104,7 @@ function renderList() {
     caseCell.append(link, element('span', excerpt, 'table-detail'));
     if (needsDecision(item) && item.due_state !== 'closed') {
       const review = item.legal_review ?? {due_state: 'unconfirmed'};
-      const summary = review.review_by ? `Legal decision pending · ${review.review_by}` : 'Legal decision pending · date unconfirmed';
+      const summary = review.review_by ? `Legal decision pending · review by ${review.review_by}` : 'Legal decision pending · review date not set';
       caseCell.append(element('span', summary, `table-detail timing-${review.due_state}`));
     }
     const owner = element('td', item.wing);
@@ -656,6 +656,24 @@ window.bdaIdentity.then(async identity => {
   window.addEventListener('hashchange', openSelected);
   await loadList();
   await openSelected();
+  // Other people (officers, reviewers) update the same register. When this tab comes
+  // back into view, pick up their changes, unless the user is part-way through a form.
+  let typing = false;
+  byId('detail').addEventListener('input', () => { typing = true; });
+  byId('detail').addEventListener('submit', () => { typing = false; }, true);
+  window.addEventListener('hashchange', () => { typing = false; });
+  document.addEventListener('visibilitychange', async () => {
+    if (document.hidden) return;
+    try {
+      await loadList();
+      const current = selected;
+      if (!current || typing) return;
+      const fresh = await request('/api/register/' + current.id);
+      if (selected?.id === current.id && fresh.version !== current.version) renderDetail(fresh);
+    } catch {
+      // A failed background refresh leaves the current view in place.
+    }
+  });
 }).catch(error => { byId('status').textContent = error.message; });
 
 let projectedLimit = null;

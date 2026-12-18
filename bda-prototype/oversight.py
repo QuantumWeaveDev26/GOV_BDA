@@ -39,6 +39,7 @@ def totals(rows):
     return {
         "total": len(rows), "open": len(rows) - priorities["closed"],
         "linked_contempt": sum(row["linked_contempt"] for row in rows),
+        "open_linked_contempt": sum(row["linked_contempt"] for row in rows if row["due_state"] != "closed"),
         "high_risk": risks["critical"] + risks["high"],
         **{key: priorities[key] for key in PRIORITIES},
     }
