@@ -47,10 +47,10 @@
         <strong class="telemetry-value" id="stat-alerts">—</strong>
         <span class="telemetry-sub">Officer &amp; Legal Cell notices</span>
       </a>
-      <a class="telemetry-card telemetry-accent" href="/oversight#public">
-        <span class="telemetry-label">2025 HC archive indexed</span>
+      <a class="telemetry-card telemetry-accent" id="stat-fourth-card" href="/oversight#public">
+        <span class="telemetry-label" id="stat-fourth-label">2025 HC archive indexed</span>
         <strong class="telemetry-value" id="stat-archive">—</strong>
-        <span class="telemetry-sub">Disposed BDA judgments</span>
+        <span class="telemetry-sub" id="stat-fourth-sub">Disposed BDA judgments</span>
       </a>
     </section>
     <p id="identity-status" role="status"></p>
@@ -117,6 +117,13 @@
           </div>
         </div>
       </div>
+    </section>
+    <section id="pending-queue" class="panel" hidden>
+      <div class="queue-heading">
+        <h2>Awaiting Legal Cell verification <small id="pending-count" class="muted"></small></h2>
+        <span class="muted">Imported High Court orders remain pending until Legal Cell confirms direction &amp; deadline</span>
+      </div>
+      <div id="pending-items"></div>
     </section>
     <section id="recent" class="panel" hidden>
       <div class="queue-heading"><h2>Recent directions</h2><a href="/register">View register →</a></div>

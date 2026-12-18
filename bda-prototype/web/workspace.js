@@ -369,26 +369,72 @@
       get('upload').files = e.dataTransfer.files;
       get('upload').dispatchEvent(new Event('change'));
     };
-    const [regRes, ovRes, alertRes, pubRes] = await Promise.all([
+    const [regRes, ovRes, alertRes, pubRes, pendRes] = await Promise.all([
       fetch('/api/register'),
       fetch('/api/oversight'),
       fetch('/api/alerts'),
       fetch('/api/public-orders').catch(() => null),
+      fetch('/api/reviews/pending').catch(() => null),
     ]);
+    const pendingPayload = pendRes && pendRes.ok ? await pendRes.json() : null;
     if (ovRes.ok && get('home-telemetry')) {
       const ov = await ovRes.json();
       get('stat-total').textContent = ov.totals.open;
-      get('stat-wings').textContent = `${ov.by_wing.length} active BDA wings`;
+      get('stat-wings').textContent = ov.by_wing.length ? `${ov.by_wing.length} active BDA wings` : 'Verified register';
       get('stat-overdue').textContent = ov.totals.overdue;
       if (alertRes.ok) {
         const al = await alertRes.json();
         get('stat-alerts').textContent = al.alerts.length;
       }
-      if (pubRes && pubRes.ok) {
+      if (identity.mode === 'pilot' && pendingPayload) {
+        get('stat-fourth-label').textContent = 'Awaiting Legal Cell review';
+        get('stat-archive').textContent = pendingPayload.count;
+        get('stat-fourth-sub').textContent = 'Pending human verification';
+        get('stat-fourth-card').href = '#pending-queue';
+      } else if (pubRes && pubRes.ok) {
         const pub = await pubRes.json();
         get('stat-archive').textContent = Array.isArray(pub) ? pub.length : '—';
       }
       get('home-telemetry').hidden = false;
+    }
+    if (pendingPayload && pendingPayload.pending.length && get('pending-queue') && get('results').hidden) {
+      if (get('pending-count')) get('pending-count').textContent = `(${pendingPayload.count})`;
+      const wrap = get('pending-items');
+      wrap.replaceChildren();
+      for (const item of pendingPayload.pending.slice(0, 12)) {
+        const row = make('div', '', 'pending-row');
+        const primary = make('div', '', 'recent-primary');
+        primary.append(make('strong', item.case_number + (item.disposal_date ? ` · Disposed ${item.disposal_date}` : '')));
+        const excerpt = item.direction.length > 115 ? item.direction.slice(0, 115) + '…' : item.direction;
+        primary.append(make('span', excerpt, 'recent-excerpt'));
+        const meta = make('div', '', 'recent-meta');
+        meta.append(make('span', item.suggested_wing, 'pill pill-wing'));
+        meta.append(make('span', 'Pending review', 'pill pill-warn'));
+        if (item.has_retained_pdf && item.pdf_url) {
+          const btn = make('button', 'Review & Verify →', 'pending-open-btn');
+          btn.type = 'button';
+          btn.onclick = async () => {
+            btn.disabled = true;
+            btn.textContent = 'Opening PDF…';
+            try {
+              const res = await fetch(item.pdf_url);
+              if (!res.ok) throw new Error('Could not load retained PDF.');
+              const blob = await res.blob();
+              const file = new File([blob], `${item.cnr || item.case_number}.pdf`, {type: 'application/pdf'});
+              if (typeof window.kavachOpenOrder === 'function') {
+                await window.kavachOpenOrder(file, file.name, {source: 'court', reference: item.cnr || item.case_number});
+              }
+            } catch (err) {
+              btn.textContent = err.message || 'Retry';
+              btn.disabled = false;
+            }
+          };
+          meta.append(btn);
+        }
+        row.append(primary, meta);
+        wrap.append(row);
+      }
+      get('pending-queue').hidden = false;
     }
     if (!regRes.ok || !get('results').hidden) return;
     const {directions} = await regRes.json();

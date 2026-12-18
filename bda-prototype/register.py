@@ -375,6 +375,50 @@ class Register:
         with closing(self.connect()) as db:
             return review_chain(db, digest)[0]
 
+    def pending_reviews(self, limit=50):
+        """Return latest pending review items not yet registered in directions."""
+        with closing(self.connect()) as db:
+            rows = db.execute("""
+                SELECT r.id, r.digest, r.candidate_id, r.reviewer, r.reviewed_at, r.payload, c.archive_entry
+                FROM review_history r
+                INNER JOIN (
+                    SELECT digest, candidate_id, MAX(id) AS max_id
+                    FROM review_history
+                    GROUP BY digest, candidate_id
+                ) latest ON r.id = latest.max_id
+                LEFT JOIN court_imports c ON c.digest = r.digest
+                ORDER BY r.id DESC
+            """).fetchall()
+            registered_keys = {row[0] for row in db.execute("SELECT source_key FROM directions").fetchall()}
+        items = []
+        for row in rows:
+            payload = json.loads(row["payload"])
+            if payload.get("decision") != "pending":
+                continue
+            candidate = payload.get("candidate") or {}
+            source_key = hashlib.sha256(
+                canonical_json([row["digest"], candidate.get("sources", [])]).encode("utf-8")
+            ).hexdigest()
+            if source_key in registered_keys:
+                continue
+            archive = json.loads(row["archive_entry"]) if row["archive_entry"] else {}
+            routing = candidate.get("routing_suggestion") or {}
+            items.append({
+                "digest": row["digest"],
+                "candidate_id": row["candidate_id"],
+                "case_number": archive.get("case_number") or candidate.get("case_reference") or row["digest"][:12],
+                "cnr": archive.get("cnr"),
+                "disposal_date": archive.get("disposal_date"),
+                "direction": payload.get("direction") or candidate.get("direction") or "",
+                "suggested_wing": routing.get("suggested_wing") or "Legal Cell",
+                "reviewed_at": row["reviewed_at"],
+                "reviewer": row["reviewer"],
+                "note": payload.get("note") or "",
+            })
+            if len(items) >= limit:
+                break
+        return items
+
     def list(self, officer=None, *, wing=None, advocate=None, today=None, include_legal_review=False):
         today = today or datetime.now(IST).date()
         with closing(self.connect()) as db:

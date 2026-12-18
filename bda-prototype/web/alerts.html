@@ -33,7 +33,12 @@
     <p id="status" class="status" role="status"></p>
     <section class="panel register-queue" aria-labelledby="queue-title">
       <div class="queue-heading">
-        <h2 id="queue-title">Inbox</h2>
+        <h2 id="queue-title">Inbox <small id="alert-count" class="muted"></small></h2>
+        <label for="alert-wing-filter">Wing
+          <select id="alert-wing-filter">
+            <option value="">All wings</option>
+          </select>
+        </label>
         <label for="filter">Show
           <select id="filter">
             <option value="open">Unacknowledged</option>

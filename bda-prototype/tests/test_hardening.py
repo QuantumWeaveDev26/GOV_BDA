@@ -292,6 +292,55 @@ class HardeningTests(unittest.TestCase):
         for sensitive in (".env", "deploy/contacts.json", "data/", "*.sqlite3"):
             self.assertIn(sensitive, dockerignore)
 
+    def test_pending_review_queue_endpoint_enforces_reviewer_rbac(self):
+        with tempfile.TemporaryDirectory() as directory:
+            db_path = Path(directory) / "pilot.sqlite3"
+            source_dir = Path(directory) / "orders"
+            accounts = PilotAccounts(db_path)
+            accounts.add("queue-reviewer", "reviewer", TEST_PASSWORD)
+            accounts.add("queue-officer", "officer", TEST_PASSWORD)
+            reg = Register(db_path)
+            pdf_bytes = (ROOT / "fixtures" / "sample-order.pdf").read_bytes()
+            entry = {
+                "case_number": "WP/35302/2025",
+                "cnr": "KAHC010999992025",
+                "disposal_date": "2025-11-15",
+                "key": "data/pdf/year=2025/court=29_3/bench=karnataka_bng_old/KAHC010999992025_1_2025-11-15.pdf",
+                "disposal_nature": "DISPOSED",
+            }
+            stage_order_for_review(reg, entry, pdf_bytes, max_per_order=1, source_dir=source_dir)
+            sessions = PilotSessions(accounts)
+            rev_token = sessions.login("queue-reviewer", TEST_PASSWORD, None)
+            off_token = sessions.login("queue-officer", TEST_PASSWORD, None)
+            server = ReviewServer(("127.0.0.1", 0), reg, pilot=sessions, source_dir=source_dir)
+            thread = threading.Thread(target=server.serve_forever, daemon=True)
+            thread.start()
+            try:
+                conn = http.client.HTTPConnection("127.0.0.1", server.server_port, timeout=5)
+                # Officer must be denied (403).
+                conn.request("GET", "/api/reviews/pending", headers={"Cookie": f"bda_pilot_session={off_token}"})
+                resp_off = conn.getresponse()
+                resp_off.read()
+                self.assertEqual(403, resp_off.status)
+
+                # Reviewer receives the pending queue and can open the retained PDF.
+                conn.request("GET", "/api/reviews/pending", headers={"Cookie": f"bda_pilot_session={rev_token}"})
+                resp_rev = conn.getresponse()
+                payload = json.loads(resp_rev.read().decode())
+                self.assertEqual(200, resp_rev.status)
+                self.assertEqual(1, payload["count"])
+                self.assertTrue(payload["pending"][0]["has_retained_pdf"])
+
+                conn.request("GET", payload["pending"][0]["pdf_url"], headers={"Cookie": f"bda_pilot_session={rev_token}"})
+                resp_pdf = conn.getresponse()
+                self.assertEqual(200, resp_pdf.status)
+                self.assertEqual(pdf_bytes, resp_pdf.read())
+                conn.close()
+            finally:
+                server.shutdown()
+                thread.join(timeout=5)
+                server.server_close()
+
 
 if __name__ == "__main__":
     unittest.main()

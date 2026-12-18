@@ -23,6 +23,8 @@ let documentName;
 let originalUrl;
 let selected;
 
+window.kavachOpenOrder = extract;
+
 window.bdaIdentity.then(identity => {
   byId('court-lookup').hidden = identity.account?.role !== 'reviewer';
   byId('openai-option').hidden = !identity.ai_available;
@@ -301,6 +303,7 @@ async function analyze(file, name, intake = null) {
     if (originalUrl) URL.revokeObjectURL(originalUrl);
     originalUrl = URL.createObjectURL(new Blob([file], { type: 'application/pdf' }));
     byId('recent').hidden = true;
+    if (byId('pending-queue')) byId('pending-queue').hidden = true;
     report = payload;
     window.sourceView.open(file, report, originalUrl);
     report.intake = intake ?? {source: byId('intake-source').value, reference: byId('intake-ref').value.trim()};

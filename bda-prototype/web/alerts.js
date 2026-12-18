@@ -12,8 +12,20 @@ function element(tag, text = '', className) {
   return node;
 }
 
+function syncAlertWings() {
+  const select = byId('alert-wing-filter');
+  if (!select) return;
+  const current = select.value;
+  const wings = [...new Set(alerts.map(item => item.wing).filter(Boolean))].sort();
+  select.replaceChildren(new Option('All wings', ''), ...wings.map(w => new Option(w, w)));
+  if (wings.includes(current)) select.value = current;
+}
+
 function render() {
-  const items = filter.value === 'open' ? alerts.filter(item => !item.acknowledged_at) : alerts;
+  syncAlertWings();
+  const wing = byId('alert-wing-filter')?.value ?? '';
+  const items = alerts.filter(item => (filter.value === 'all' || !item.acknowledged_at) && (!wing || item.wing === wing));
+  if (byId('alert-count')) byId('alert-count').textContent = alerts.length ? `(${items.length} of ${alerts.length})` : '';
   const rows = items.map(item => {
     const row = element('tr');
     const caseCell = element('td');
@@ -76,6 +88,7 @@ async function acknowledge(item, button) {
 }
 
 filter.addEventListener('change', render);
+byId('alert-wing-filter')?.addEventListener('change', render);
 window.bdaIdentity.then(identity => {
   const description = byId('alert-description');
   if (identity.account?.role === 'reviewer') description.textContent = 'Overdue compliance escalations and verified legal review reminders. Dates use India Standard Time.';

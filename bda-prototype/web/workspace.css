@@ -226,6 +226,18 @@ details[open] > summary { margin-bottom: 12px; }
 .settings details label { margin-top: 11px; }
 
 #recent { margin-top: 24px; overflow: hidden; }
+#pending-queue { margin-top: 24px; overflow: hidden; }
+.pending-row {
+  display: flex; justify-content: space-between; align-items: center; gap: 16px;
+  border-top: 1px solid #ebf0ed; padding: 14px 20px; flex-wrap: wrap;
+  transition: background 140ms var(--ease);
+}
+.pending-row:hover { background: #f4f9f7; }
+.pending-open-btn {
+  padding: 7px 14px; font-size: 13px; font-weight: 650;
+  background: var(--accent); color: #ffffff; border-color: var(--accent);
+}
+.pending-open-btn:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
 #recent .queue-heading h2 { font-size: 16px; }
 #recent-items a.recent-row {
   display: flex; justify-content: space-between; align-items: center; gap: 16px;
@@ -633,9 +645,9 @@ main.signin { width: min(90%, 440px); margin-top: 6vh; padding: 28px; }
 body.auth-page { padding-left: 0; min-height: 100dvh; background: var(--surface); }
 body.auth-page .masthead { display: none !important; }
 body.auth-page .app-bar {
-  position: fixed; top: 0; right: 0; left: auto; width: auto;
+  position: fixed; top: 12px; right: 20px; left: auto; width: auto;
   background: transparent; border: 0; backdrop-filter: none;
-  padding: 16px 24px; min-height: auto; z-index: 10;
+  padding: 0; min-height: auto; z-index: 10;
 }
 body.auth-page .app-bar > :not(.utilities) { display: none; }
 main.auth-shell {

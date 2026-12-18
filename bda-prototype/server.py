@@ -315,6 +315,16 @@ class ReviewHandler(BaseHTTPRequestHandler):
             if self.path == "/api/session":
                 self._handle_session_info()
                 return
+            if path == "/api/reviews/pending":
+                self._handle_pending_reviews()
+                return
+            pending_pdf = re.fullmatch(r"/api/reviews/pending/([0-9a-f]{64})/pdf", path)
+            if pending_pdf:
+                self.require_account(reviewer=True)
+                if self.server.source_dir is None:
+                    raise RegisterError("No retained order is available.", status=404)
+                self.send_retained_pdf(self.server.source_dir, pending_pdf.group(1))
+                return
             if path == "/api/calendar.ics":
                 self._handle_calendar_ics()
                 return
@@ -355,6 +365,18 @@ class ReviewHandler(BaseHTTPRequestHandler):
             return
         filename, content_type = resource
         self.respond(200, (ROOT / filename).read_bytes(), content_type)
+
+    def _handle_pending_reviews(self):
+        self.require_account(reviewer=True)
+        items = self.server.register.pending_reviews(limit=50)
+        source_dir = self.server.source_dir
+        for item in items:
+            digest = item["digest"]
+            has_pdf = bool(source_dir and re.fullmatch(r"[0-9a-f]{64}", digest) and (source_dir / f"{digest}.pdf").is_file())
+            item["has_retained_pdf"] = has_pdf
+            if has_pdf:
+                item["pdf_url"] = f"/api/reviews/pending/{digest}/pdf"
+        self.json(200, {"count": len(items), "pending": items})
 
     def _handle_calendar_ics(self):
         account = self.require_account()
