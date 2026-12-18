@@ -98,6 +98,10 @@ function renderList() {
   byId('table-container').hidden = !entries.length;
   const empty = byId('list-empty');
   empty.hidden = Boolean(entries.length);
+  const start = document.querySelector('.queue-start');
+  window.bdaIdentity.then(identity => {
+    start.hidden = empty.hidden || Boolean(directions.length) || identity.mode !== 'demo';
+  });
   empty.textContent = directions.length ? 'No directions match this filter.' :
     ['officer', 'panel_advocate'].includes(account?.role) ? 'No directions have been assigned to you.' :
       'No registered directions yet. Review an order to add one.';

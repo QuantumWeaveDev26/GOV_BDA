@@ -53,18 +53,29 @@ window.bdaIdentity.then(async identity => {
   layouts.append(node('h2','Layout mentions'),node('p','Distinct cases mentioning each layout. A judgment may cite several layouts or earlier cases.'));
   if (rows.some(row => row.portal)) filter.add(new Option('Official downloads', 'official'));
   const names = new Set(rows.flatMap(row => row.layouts));
+  const counts = [...names].map(name => rows.filter(r => r.layouts.includes(name)).length);
+  const maximum = Math.max(1,...counts);
   for (const name of names) {
     const count = rows.filter(r => r.layouts.includes(name)).length;
-    const button = node('button', name + ' · ' + count);
+    const button = node('button', '');
+    const bar = document.createElement('progress');
+    bar.max = maximum;
+    bar.value = count;
+    bar.setAttribute('aria-hidden','true');
+    button.append(node('span',name),node('b',count),bar);
+    button.dataset.layout = name;
     filter.add(new Option(name, name));
-    button.onclick = () => {filter.value = name; search.value = ''; render();};
+    button.onclick = () => {filter.value = filter.value === name ? '' : name; search.value = ''; render();};
     layouts.append(button);
   }
   rows.sort((a,b) => Number(Boolean(b.portal))-Number(Boolean(a.portal)) || Number(past(b))-Number(past(a)) || Number(eight(b))-Number(eight(a)) ||
     b.disposal_date.localeCompare(a.disposal_date));
   function render(limit = 10) {
-    const query = search.value.trim().toLowerCase();
+    const query = search.value.trim().toLowerCase().replace(/[೦-೯]/g, c => c.charCodeAt(0)-0xCE6)
+      .replace(/ಅರ್ಕಾವತಿ/g,'arkavathy').replace(/ಬನಶಂಕರಿ/g,'banashankari')
+      .replace(/ನಾಡಪ್ರಭು\s*ಕೆಂಪೇಗೌಡ/g,'nadaprabhu kempegowda').replace(/ಕೆಂಪೇಗೌಡ/g,'kempegowda');
     const category = filter.value;
+    for (const btn of layouts.querySelectorAll('button')) btn.setAttribute('aria-pressed',String(btn.dataset.layout === category));
     const matches = rows.filter(row => {
       const show = category === 'official' ? Boolean(row.portal) : category === 'eight' ? eight(row) : category === 'past' ? past(row) :
         category === 'kn' ? row.kannada : row.case_number.startsWith(category) || row.layouts.includes(category);
@@ -74,6 +85,14 @@ window.bdaIdentity.then(async identity => {
     get('matches').textContent = matches.length + ' of ' + rows.length + ' cases';
     const list = get('public-list');
     list.replaceChildren();
+    if (!matches.length) {
+      const reset = node('button','Reset filters');
+      reset.onclick = () => {search.value=''; filter.value=''; render(); search.focus();};
+      const empty = node('div','');
+      empty.className = 'order-empty';
+      empty.append(node('h3','No matching orders'),reset);
+      list.append(empty);
+    }
     for (const row of matches.slice(0,limit)) {
       const card = document.createElement('article');
       const title = node('a',row.case_number);
@@ -82,6 +101,7 @@ window.bdaIdentity.then(async identity => {
       source.href = row.url;
       source.target = '_blank';
       source.rel = 'noopener noreferrer';
+      source.className = 'pdf-link';
       card.append(title,node('span','Disposed ' + row.disposal_date),source);
       const props = [...new Set([...row.layouts,...row.properties.survey_numbers,...row.properties.site_numbers])];
       if (props.length) card.append(node('p',props.join(' · ')));

@@ -96,6 +96,45 @@ def update_index(rows):
     print(len(cases), "indexed")
 
 
+def sync_latest(year, limit=10):
+    """Fetch missing disposed orders from the public mirror without approving them."""
+    if not 1 <= limit <= 50:
+        raise ValueError("Choose 1 to 50 downloads per pass.")
+    ROOT.mkdir(parents=True, exist_ok=True)
+    entries = list(bda_orders(str(year)).values())
+    rows = json.loads(INDEX.read_text(encoding="utf8")) if INDEX.exists() else []
+    cases = {row["case_number"] for row in rows}
+    seen = {row["cnr"] for row in rows}
+    failures, added = [], 0
+    for entry in entries:
+        case, cnr = entry["case_number"], entry["cnr"]
+        if case in cases or cnr in seen or entry["disposal_nature"] != "DISPOSED":
+            continue
+        if not re.fullmatch(r"W[PA]/[0-9]+/[0-9]{4}", case):
+            continue
+        try:
+            path = ROOT / (cnr + ".pdf")
+            data = path.read_bytes() if path.exists() else download_pdf(f"https://{ARCHIVE}/" + entry["key"])
+            row = summarize(entry, data)
+            if not row:
+                raise ValueError("No BDA reference in document")
+            if not path.exists():
+                path.write_bytes(data)
+            rows.append(row)
+            cases.add(case)
+            seen.add(cnr)
+            added += 1
+        except (OSError, ValueError) as error:
+            failures.append((cnr, str(error)))
+        if added + len(failures) >= limit:
+            break
+    if added:
+        # Merge against the latest snapshot in case an official PDF was added.
+        latest = json.loads(INDEX.read_text(encoding="utf8")) if INDEX.exists() else []
+        update_index(rows[-added:] + latest)
+    return {"source": ARCHIVE, "matched": len(entries), "added": added, "failures": failures}
+
+
 def build():
     ROOT.mkdir(parents=True, exist_ok=True)
     entries = []
@@ -125,9 +164,33 @@ def build():
 if __name__ == "__main__":
     import argparse
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--watch", action="store_true", help="Poll the selected public bench year hourly while running")
+    parser.add_argument("--sync", type=int, metavar="YEAR", help="Refresh public archive metadata and add missing PDFs")
+    parser.add_argument("--limit", type=int, default=10)
     parser.add_argument("--official", nargs=5, metavar=("PDF", "PORTAL", "CASE", "CNR", "DATE"))
     args = parser.parse_args()
-    if args.official:
+    if args.watch and args.sync is None:
+        parser.error("--watch requires --sync YEAR")
+    if args.sync is not None:
+        if args.official:
+            parser.error("Use --sync or --official in one run.")
+        import time
+        if not (1900 <= args.sync <= date.today().year and 1 <= args.limit <= 50):
+            parser.error("Use a valid past or current year and 1 to 50 downloads.")
+        while True:
+            try:
+                stats = sync_latest(args.sync, args.limit)
+                print(json.dumps(stats), flush=True)
+                if stats["failures"] and not args.watch:
+                    raise SystemExit(1)
+            except (ValueError, OSError) as exc:
+                if not args.watch:
+                    raise
+                print("Public archive sync failed:", str(exc), flush=True)
+            if not args.watch:
+                break
+            time.sleep(3600)
+    elif args.official:
         path, portal, case, cnr, decided = args.official
         if portal not in ("eCourts", "Karnataka-HC"):
             parser.error("Choose Karnataka-HC or eCourts.")

@@ -37,7 +37,7 @@ def model():
 def best(source):
     config = model()
     lexicon = config["terms"]
-    if source in lexicon or len(source) < 5 or re.search("[೧-೯]|^೦|೦$|೦೦", source):
+    if source in lexicon or len(source) < 5 or len(source) > 40 or re.search("[೧-೯]|^೦|೦$|೦೦", source):
         return None
     options = []
     for target in lexicon:

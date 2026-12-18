@@ -49,7 +49,18 @@
   });
   const today = new Date().toLocaleDateString('sv-SE', {timeZone: 'Asia/Kolkata'});
   top.append(menu, make('strong', 'Court compliance'), tools);
+  const date = make('time','','work-date');
+  date.dateTime = today;
+  const updateDate = () => {
+    date.textContent = new Date().toLocaleDateString(document.documentElement.lang==='kn'?'kn-IN':'en-IN',
+      {timeZone:'Asia/Kolkata',weekday:'short',day:'numeric',month:'short',year:'numeric'});
+  };
+  updateDate();
+  window.addEventListener('bda-language',updateDate);
+  tools.before(date);
   document.body.prepend(top);
+  const observer = new ResizeObserver(() => header.parentElement.style.setProperty('--bar-height', top.offsetHeight+'px'));
+  observer.observe(top);
   const mode = make('span', 'Local workspace', 'mode');
   const privacy = make('div', '', 'privacy');
   privacy.append(icon('shield'), mode);
@@ -65,8 +76,13 @@
   dialog.setAttribute('aria-label', 'Compliance calendar');
   document.body.append(dialog);
   let month = new Date(today.slice(0, 7) + '-01T00:00:00Z');
+  let currentCalendar;
+  window.addEventListener('bda-language', () => {
+    if (dialog.open && currentCalendar) showCalendar(currentCalendar);
+  });
   function showCalendar(data) {
-    const title = make('h2', month.toLocaleDateString('en-IN', {month: 'long', year: 'numeric', timeZone: 'UTC'}));
+    currentCalendar = data;
+    const title = make('h2', month.toLocaleDateString(document.documentElement.lang==='kn'?'kn-IN':'en-IN', {month: 'long', year: 'numeric', timeZone: 'UTC'}));
     const heading = make('div', '', 'actions');
     heading.append(title);
     for (const [name, step] of [['Previous', -1], ['Next', 1], ['Close', 0]]) {
