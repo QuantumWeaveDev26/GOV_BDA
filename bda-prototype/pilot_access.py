@@ -4,9 +4,12 @@ import argparse
 import getpass
 import hashlib
 import hmac
+import os
 import re
 import secrets
 import sqlite3
+import sys
+import time
 from collections import deque
 from contextlib import closing
 from http.cookies import CookieError, SimpleCookie
@@ -39,8 +42,77 @@ CREATE TABLE IF NOT EXISTS pilot_accounts (
 """
 
 
+MFA_ENVELOPE_PREFIX = b"KAVACH-MFA-V1:"
+
+
 def password_digest(password, salt):
     return hashlib.scrypt(password.encode("utf-8"), salt=salt, n=2**15, r=8, p=3, maxmem=64 * 1024 * 1024)
+
+
+def _session_hash(token):
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+def _mfa_master_key(db_path):
+    key_path = Path(db_path).parent / ".mfa-master.key"
+    if key_path.is_file():
+        raw = key_path.read_bytes()
+        if len(raw) == 32:
+            return raw
+    key = secrets.token_bytes(32)
+    key_path.parent.mkdir(parents=True, exist_ok=True)
+    flags = os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, "O_BINARY", 0)
+    fd = os.open(key_path, flags, 0o600)
+    try:
+        os.write(fd, key)
+    finally:
+        os.close(fd)
+    return key
+
+
+def _keystream(master_key, nonce, length):
+    blocks = []
+    counter = 0
+    while sum(len(b) for b in blocks) < length:
+        blocks.append(hmac.new(master_key, nonce + counter.to_bytes(4, "big"), hashlib.sha256).digest())
+        counter += 1
+    return b"".join(blocks)[:length]
+
+
+def protect_mfa_secret(secret_text, db_path, *, force_portable=False):
+    """Encrypt an MFA TOTP secret with Windows DPAPI when available, else authenticated local envelope."""
+    plaintext = secret_text.encode("utf-8")
+    if sys.platform == "win32" and not force_portable:
+        try:
+            import win32crypt
+            return win32crypt.CryptProtectData(plaintext, "BDA MFA", None, None, None, 0)
+        except ImportError:
+            pass
+    master = _mfa_master_key(db_path)
+    nonce = secrets.token_bytes(16)
+    stream = _keystream(master, nonce, len(plaintext))
+    ciphertext = bytes(a ^ b for a, b in zip(plaintext, stream))
+    tag = hmac.new(master, MFA_ENVELOPE_PREFIX + nonce + ciphertext, hashlib.sha256).digest()
+    return MFA_ENVELOPE_PREFIX + nonce + tag + ciphertext
+
+
+def unprotect_mfa_secret(blob, db_path):
+    """Decrypt a stored MFA secret (supports both Windows DPAPI and cross-platform KAVACH-MFA-V1 envelopes)."""
+    if blob.startswith(MFA_ENVELOPE_PREFIX):
+        body = blob[len(MFA_ENVELOPE_PREFIX):]
+        if len(body) < 49:
+            raise RegisterError("Stored MFA secret is corrupted.")
+        nonce, tag, ciphertext = body[:16], body[16:48], body[48:]
+        master = _mfa_master_key(db_path)
+        expected = hmac.new(master, MFA_ENVELOPE_PREFIX + nonce + ciphertext, hashlib.sha256).digest()
+        if not hmac.compare_digest(tag, expected):
+            raise RegisterError("Stored MFA secret failed integrity verification.")
+        stream = _keystream(master, nonce, len(ciphertext))
+        return bytes(a ^ b for a, b in zip(ciphertext, stream)).decode("utf-8")
+    if sys.platform == "win32":
+        import win32crypt
+        return win32crypt.CryptUnprotectData(blob, None, None, None, 0)[1].decode("utf-8")
+    raise RegisterError("This MFA secret was encrypted with Windows DPAPI and cannot be read on this platform.")
 
 
 def has_pilot_accounts(db):
@@ -67,6 +139,9 @@ class PilotAccounts:
             db.execute("""CREATE TABLE IF NOT EXISTS mfa (
                 username TEXT PRIMARY KEY, protected_secret BLOB NOT NULL, last_step INTEGER NOT NULL
             )""")
+            db.execute("""CREATE TABLE IF NOT EXISTS pilot_sessions (
+                token_hash TEXT PRIMARY KEY, username TEXT NOT NULL, expires_at REAL NOT NULL
+            )""")
             if legacy:
                 wing = "wing" if "wing" in columns else "NULL"
                 db.execute(f"""
@@ -78,6 +153,10 @@ class PilotAccounts:
     def connect(self):
         db = sqlite3.connect(self.path, timeout=5)
         db.row_factory = sqlite3.Row
+        db.execute("PRAGMA foreign_keys = ON")
+        db.execute("PRAGMA busy_timeout = 5000")
+        db.execute("PRAGMA journal_mode = WAL")
+        db.execute("PRAGMA synchronous = NORMAL")
         return db
 
     def add(self, username, role, password, *, wing=None):
@@ -103,20 +182,17 @@ class PilotAccounts:
             raise RegisterError("This account name is already reserved.") from exc
 
     def enroll(self, username, secret, code):
-        import time
         import pyotp
-        import win32crypt
 
         step = int(time.time()) // 30
         if not self.get(username) or not pyotp.TOTP(secret).verify(code, for_time=step * 30):
             raise RegisterError("Check the account and authenticator code.")
-        encrypted = win32crypt.CryptProtectData(secret.encode(), "BDA MFA", None, None, None, 0)
+        encrypted = protect_mfa_secret(secret, self.path)
         with closing(self.connect()) as db, db:
             if not db.execute("INSERT OR IGNORE INTO mfa VALUES (?, ?, ?)", (username, encrypted, step)).rowcount:
                 raise RegisterError("This account is already enrolled.")
 
     def second_factor(self, username, code, required):
-        import time
         import pyotp
 
         with closing(self.connect()) as db, db:
@@ -125,19 +201,48 @@ class PilotAccounts:
                 return not required
             if not isinstance(code, str) or not re.fullmatch("[0-9]{6}", code):
                 return False
-            import win32crypt
-            secret = win32crypt.CryptUnprotectData(row[0], None, None, None, 0)[1].decode()
+            secret = unprotect_mfa_secret(row[0], self.path)
             step = int(time.time()) // 30
             if not pyotp.TOTP(secret).verify(code, for_time=step * 30):
                 return False
             return bool(db.execute("UPDATE mfa SET last_step=? WHERE username=? AND last_step<?",
                                    (step, username, step)).rowcount)
 
+    def save_session(self, token, username, expires_at, previous_token=None):
+        now = time.time()
+        with closing(self.connect()) as db, db:
+            db.execute("DELETE FROM pilot_sessions WHERE expires_at <= ?", (now,))
+            if previous_token:
+                db.execute("DELETE FROM pilot_sessions WHERE token_hash = ?", (_session_hash(previous_token),))
+            db.execute("INSERT OR REPLACE INTO pilot_sessions(token_hash, username, expires_at) VALUES (?, ?, ?)",
+                       (_session_hash(token), username, expires_at))
+
+    def load_session(self, token):
+        if not token:
+            return None
+        now = time.time()
+        with closing(self.connect()) as db, db:
+            row = db.execute("SELECT username, expires_at FROM pilot_sessions WHERE token_hash = ?",
+                             (_session_hash(token),)).fetchone()
+            if not row:
+                return None
+            if row["expires_at"] <= now:
+                db.execute("DELETE FROM pilot_sessions WHERE token_hash = ?", (_session_hash(token),))
+                return None
+            return row["username"], row["expires_at"] - now
+
+    def delete_session(self, token):
+        if not token:
+            return
+        with closing(self.connect()) as db, db:
+            db.execute("DELETE FROM pilot_sessions WHERE token_hash = ?", (_session_hash(token),))
+
     def disable(self, username):
         with closing(self.connect()) as db, db:
             result = db.execute("UPDATE pilot_accounts SET enabled = 0 WHERE username = ? AND enabled = 1", (username,))
             if not result.rowcount:
                 raise RegisterError("No active account with that username.", status=404)
+            db.execute("DELETE FROM pilot_sessions WHERE username = ?", (username,))
 
     def get(self, username):
         with closing(self.connect()) as db:
@@ -193,21 +298,38 @@ class PilotSessions:
         with self.session_lock:
             self.tokens = {key: entry for key, entry in self.tokens.items() if entry[1] > now and key != previous_token}
             self.tokens[token] = (username, now + SESSION_SECONDS)
+        if isinstance(self.accounts, PilotAccounts):
+            self.accounts.save_session(token, username, time.time() + SESSION_SECONDS, previous_token)
         return token
 
     def account(self, token):
+        if not token:
+            return None
         with self.session_lock:
             entry = self.tokens.get(token)
-            if not entry:
+            if entry:
+                if entry[1] <= monotonic():
+                    self.tokens.pop(token, None)
+                    if isinstance(self.accounts, PilotAccounts):
+                        self.accounts.delete_session(token)
+                    return None
+                username = entry[0]
+            else:
+                username = None
+        if username is None and isinstance(self.accounts, PilotAccounts):
+            persisted = self.accounts.load_session(token)
+            if not persisted:
                 return None
-            if entry[1] <= monotonic():
-                self.tokens.pop(token)
-                return None
-        return self.accounts.get(entry[0])
+            username, remaining = persisted
+            with self.session_lock:
+                self.tokens[token] = (username, monotonic() + remaining)
+        return self.accounts.get(username) if username else None
 
     def logout(self, token):
         with self.session_lock:
             self.tokens.pop(token, None)
+        if isinstance(self.accounts, PilotAccounts):
+            self.accounts.delete_session(token)
 
 
 def cookie_token(header):
@@ -220,8 +342,9 @@ def cookie_token(header):
     return token.value if token else None
 
 
-def session_cookie(token):
-    return f"{COOKIE_NAME}={token or ''}; Path=/; Max-Age={SESSION_SECONDS if token else 0}; HttpOnly; SameSite=Strict"
+def session_cookie(token, *, secure=False):
+    suffix = "; Secure" if secure else ""
+    return f"{COOKIE_NAME}={token or ''}; Path=/; Max-Age={SESSION_SECONDS if token else 0}; HttpOnly; SameSite=Strict{suffix}"
 
 
 def setup_roles(accounts):

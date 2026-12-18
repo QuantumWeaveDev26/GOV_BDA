@@ -1,0 +1,47 @@
+services:
+  kavach:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    env_file:
+      - ./deploy/.env
+    environment:
+      KAVACH_HOST: "0.0.0.0"
+      KAVACH_PORT: "8780"
+      KAVACH_PUBLIC_ORIGIN: "https://${KAVACH_DOMAIN}"
+      BDA_CONTACTS_FILE: "/app/deploy/contacts.json"
+    volumes:
+      - kavach_data:/app/data
+      - ./deploy/contacts.json:/app/deploy/contacts.json:ro
+    expose:
+      - "8780"
+
+  nginx:
+    image: nginx:1.27-alpine
+    restart: unless-stopped
+    depends_on:
+      kavach:
+        condition: service_healthy
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      KAVACH_DOMAIN: "${KAVACH_DOMAIN}"
+    volumes:
+      - ./deploy/nginx/kavach.conf.template:/etc/nginx/templates/default.conf.template:ro
+      - certbot_www:/var/www/certbot:ro
+      - certbot_conf:/etc/letsencrypt:ro
+
+  certbot:
+    image: certbot/certbot:latest
+    restart: unless-stopped
+    volumes:
+      - certbot_www:/var/www/certbot
+      - certbot_conf:/etc/letsencrypt
+    entrypoint: "/bin/sh -c 'trap exit TERM; while :; do certbot renew --quiet; sleep 12h & wait $${!}; done;'"
+
+volumes:
+  kavach_data:
+  certbot_www:
+  certbot_conf:

@@ -17,6 +17,7 @@ bda-prototype/data/
 # Environment & secrets
 .env
 .env.*
+!.env.example
 
 # Build intermediates, tool caches & release/handoff archives
 .impeccable/

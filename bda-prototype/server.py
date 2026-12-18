@@ -4,16 +4,18 @@ import argparse
 import hashlib
 import json
 import logging
+import os
 import re
 import secrets
 import socket
 import sqlite3
 import tempfile
+import threading
 from contextlib import closing
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from time import monotonic
-from urllib.parse import parse_qs
+from urllib.parse import parse_qs, urlsplit
 
 from ai_extraction import DEFAULT_MODEL, ModelError, OpenAIModel
 from case_comparison import compare_cases
@@ -65,12 +67,19 @@ STATIC = {
 
 
 class ReviewServer(ThreadingHTTPServer):
-    def __init__(self, address, register, *, pilot=None, model=None, source_dir=None):
+    def __init__(self, address, register, *, pilot=None, model=None, source_dir=None, public_origin=None, contacts=None):
         self.register = register
         self.alerts = DeadlineAlerts(register)
         self.next_alert_scan = 0
         self.model = model
         self.pilot = pilot
+        self.contacts = contacts
+        self.public_origin = public_origin.rstrip("/") if public_origin else None
+        parsed_origin = urlsplit(self.public_origin) if self.public_origin else None
+        if parsed_origin and (parsed_origin.scheme not in {"http", "https"} or not parsed_origin.netloc):
+            raise RegisterError("Public origin must be an http:// or https:// URL.")
+        self.public_host = parsed_origin.netloc if parsed_origin else None
+        self.is_https = bool(parsed_origin and parsed_origin.scheme == "https")
         if source_dir is not None and pilot is None:
             raise RegisterError("Order retention requires authenticated pilot mode.")
         self.source_dir = source_dir
@@ -90,8 +99,25 @@ class ReviewServer(ThreadingHTTPServer):
             self.next_alert_scan = now + ALERT_SCAN_SECONDS
             try:
                 self.alerts.scan()
+                if self.contacts:
+                    from notification_delivery import deliver_with_fallback
+                    deliver_with_fallback(self.register, self.contacts)
             except sqlite3.OperationalError:
                 logging.getLogger(__name__).warning("The local deadline alert scan could not run. It will retry.")
+            except Exception:
+                logging.getLogger(__name__).warning("Notification delivery failed during alert scan; sandbox fallback preserved.")
+
+    def dispatch_assignment_notice(self, record_id, actor):
+        if not self.contacts:
+            return
+        def _send():
+            try:
+                from notification_delivery import notify_assignment
+                record = self.register.get(record_id)
+                notify_assignment(self.register, self.contacts, record, actor=actor, public_origin=self.public_origin)
+            except Exception:
+                logging.getLogger(__name__).warning("Assignment email notification failed for direction %s.", record_id)
+        threading.Thread(target=_send, daemon=True).start()
 
 
 class ReviewHandler(BaseHTTPRequestHandler):
@@ -101,7 +127,10 @@ class ReviewHandler(BaseHTTPRequestHandler):
 
     def valid_host(self):
         port = self.server.server_port
-        return self.headers.get("Host") in {f"127.0.0.1:{port}", f"localhost:{port}"}
+        allowed = {f"127.0.0.1:{port}", f"localhost:{port}"}
+        if self.server.public_host:
+            allowed.add(self.server.public_host)
+        return self.headers.get("Host") in allowed
 
     def respond(self, status, body, content_type, headers=()):
         self.send_response(status)
@@ -111,6 +140,8 @@ class ReviewHandler(BaseHTTPRequestHandler):
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Referrer-Policy", "no-referrer")
         self.send_header("Content-Security-Policy", "default-src 'self'; frame-src blob:; object-src 'none'; base-uri 'none'")
+        if self.server.is_https:
+            self.send_header("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
         for name, value in headers:
             self.send_header(name, value)
         self.end_headers()
@@ -155,9 +186,97 @@ class ReviewHandler(BaseHTTPRequestHandler):
         if not isinstance(username, str) or username not in self.server.pilot.accounts.officers():
             raise RegisterError("Assign the direction to an active officer account.")
 
+    def _handle_public_orders(self, match):
+        from public_orders import INDEX
+        orders = json.loads(INDEX.read_text(encoding="utf8")) if INDEX.is_file() else []
+        if not match.group(1):
+            self.json(200, orders)
+            return
+        row = next((r for r in orders if r["cnr"] == match.group(1)), None)
+        if row:
+            pdf = INDEX.parent / (match.group(1) + ".pdf")
+            if row.get("portal") and re.fullmatch("[0-9a-f]{64}", row["digest"]):
+                pdf = INDEX.parent / "official" / (row["digest"] + ".pdf")
+            if pdf.is_file():
+                data = pdf.read_bytes()
+                if hashlib.sha256(data).hexdigest() == row["digest"]:
+                    if match.group(2):
+                        from integrations import public_preview
+                        item = next((d for d in row["directions"] if d["candidate_id"] == match.group(2)), None)
+                        if not item:
+                            raise RegisterError("Direction unavailable.", status=404)
+                        name = f"BDA-preview-{row['cnr']}-{match.group(2)}.json"
+                        self.json(200, public_preview(row, item),
+                                  (("Content-Disposition", f'attachment; filename="{name}"'),))
+                        return
+                    self.respond(200, data, "application/pdf")
+                    return
+        raise RegisterError("Public order unavailable or changed.", status=404)
+
+    def _handle_eoffice_export(self, match):
+        account = self.require_account(reviewer=True)
+        if not account and match.group(2) not in {"efile", "preview"}:
+            raise RegisterError("Pilot sign-in required.", status=403)
+        record = self.server.register.get(int(match.group(1)))
+        if match.group(2) == "preview":
+            from integrations import nic_preview
+            self.json(200, nic_preview(record))
+            return
+        if match.group(2):
+            from integrations import handoff
+            kind = match.group(2)
+            packet = handoff(record, kind)
+            if not account:
+                packet["mode"] = "demo-preview-only"
+            self.json(200, packet, (("Content-Disposition", f'attachment; filename="BDA-{kind}.json"'),))
+            return
+        from datetime import datetime
+        from register import IST
+        from oversight import case_age
+        from executive_brief import contempt_risk
+        today = datetime.now(IST).date()
+        record["case_age_days"] = case_age(record["case_filed_date"], today)[0]
+        record["linked_contempt"] = any(link["kind"] == "contempt" and not link["withdrawn_at"]
+                                          for link in record["case_links"])
+        decision = record.get("legal_review", {}).get("choice")
+        action = {"comply": "Comply", "extension": "Seek Extension", "appeal": "Appeal"}.get(decision)
+        packet = {"schema": "BDA-staging-v1", "direction": record, "action_type": action,
+                  "archive_entry": self.server.register.court_import(record["document_sha256"]),
+                  "contempt_risk": contempt_risk(record, today), "as_of": today.isoformat(),
+                  "document_reviews": self.server.register.reviews(record["document_sha256"])}
+        self.json(200, packet, (("Content-Disposition", 'attachment; filename="BDA-direction.json"'),))
+
+    def _handle_pilot_page_access(self):
+        if self.server.pilot and self.path in {"/", "/register", "/alerts", "/oversight", "/signin", "/sample.pdf"}:
+            account = self.server.pilot.account(self.token())
+            if self.path == "/signin" and account:
+                self.redirect("/oversight" if account["role"] in OVERSIGHT_ROLES else "/register")
+                return True
+            if self.path != "/signin" and not account:
+                self.redirect("/signin")
+                return True
+            if self.path in {"/", "/register", "/alerts"} and account["role"] in OVERSIGHT_ROLES:
+                self.redirect("/oversight")
+                return True
+            if self.path == "/" and account["role"] == "officer":
+                self.redirect("/register")
+                return True
+            if self.path in {"/", "/alerts"} and account["role"] == "panel_advocate":
+                self.redirect("/register")
+                return True
+            if self.path == "/sample.pdf" and account["role"] != "reviewer":
+                raise RegisterError("This action requires a reviewer account.", status=403)
+        elif self.path == "/signin":
+            self.redirect("/")
+            return True
+        return False
+
     def do_GET(self):
         if not self.valid_host():
             self.json(403, {"error": "Open this prototype using its local address."})
+            return
+        if self.path == "/healthz":
+            self.json(200, {"status": "ok"})
             return
         record_path = RECORD_PATH.fullmatch(self.path)
         report_path = REPORT_PATH.fullmatch(self.path)
@@ -165,123 +284,46 @@ class ReviewHandler(BaseHTTPRequestHandler):
         try:
             public = re.fullmatch(r"/api/public-orders(?:/(KAHC01[0-9]{10})(?:/efile/(D[0-9]{1,5}))?)?", self.path)
             if public and not self.server.pilot:
-                from public_orders import INDEX
-                orders = json.loads(INDEX.read_text(encoding="utf8")) if INDEX.is_file() else []
-                if not public.group(1):
-                    self.json(200, orders)
-                    return
-                row = next((r for r in orders if r["cnr"] == public.group(1)), None)
-                if row:
-                    pdf = INDEX.parent / (public.group(1) + ".pdf")
-                    if row.get("portal") and re.fullmatch("[0-9a-f]{64}", row["digest"]):
-                        pdf = INDEX.parent / "official" / (row["digest"] + ".pdf")
-                    if pdf.is_file():
-                        data = pdf.read_bytes()
-                        if hashlib.sha256(data).hexdigest() == row["digest"]:
-                            if public.group(2):
-                                from integrations import public_preview
-                                item = next((d for d in row["directions"] if d["candidate_id"] == public.group(2)), None)
-                                if not item:
-                                    raise RegisterError("Direction unavailable.", status=404)
-                                name = f"BDA-preview-{row['cnr']}-{public.group(2)}.json"
-                                self.json(200, public_preview(row, item),
-                                          (("Content-Disposition", f'attachment; filename="{name}"'),))
-                                return
-                            self.respond(200, data, "application/pdf")
-                            return
-                raise RegisterError("Public order unavailable or changed.", status=404)
+                self._handle_public_orders(public)
+                return
             export = re.fullmatch(r"/api/eoffice/([1-9][0-9]{0,17})(?:/(efile|draft|legal-record|preview))?", self.path)
             if export:
-                account = self.require_account(reviewer=True)
-                if not account and export.group(2) not in {"efile", "preview"}:
-                    raise RegisterError("Pilot sign-in required.", status=403)
-                record = self.server.register.get(int(export.group(1)))
-                if export.group(2) == "preview":
-                    from integrations import nic_preview
-                    self.json(200, nic_preview(record))
-                    return
-                if export.group(2):
-                    from integrations import handoff
-                    kind = export.group(2)
-                    packet = handoff(record, kind)
-                    if not account:
-                        packet["mode"] = "demo-preview-only"
-                    self.json(200, packet, (("Content-Disposition", f'attachment; filename="BDA-{kind}.json"'),))
-                    return
-                from datetime import datetime
-                from register import IST
-                from oversight import case_age
-                from executive_brief import contempt_risk
-                today = datetime.now(IST).date()
-                record["case_age_days"] = case_age(record["case_filed_date"], today)[0]
-                record["linked_contempt"] = any(link["kind"] == "contempt" and not link["withdrawn_at"]
-                                                  for link in record["case_links"])
-                decision = record.get("legal_review", {}).get("choice")
-                action = {"comply": "Comply", "extension": "Seek Extension", "appeal": "Appeal"}.get(decision)
-                packet = {"schema": "BDA-staging-v1", "direction": record, "action_type": action,
-                          "archive_entry": self.server.register.court_import(record["document_sha256"]),
-                          "contempt_risk": contempt_risk(record, today), "as_of": today.isoformat(),
-                          "document_reviews": self.server.register.reviews(record["document_sha256"])}
-                self.json(200, packet, (("Content-Disposition", 'attachment; filename="BDA-direction.json"'),))
+                self._handle_eoffice_export(export)
                 return
             source_path = SOURCE_PATH.fullmatch(self.path)
             support_path = SUPPORT_PATH.fullmatch(self.path)
             if support_path and support_path.group(2):
                 self.require_account(reviewer=True)
-                directory = self.support_directory(int(support_path.group(1)))
-                self.send_retained_pdf(directory, support_path.group(2))
+                self.send_retained_pdf(self.support_directory(int(support_path.group(1))), support_path.group(2))
                 return
             if source_path:
                 account = self.require_account(reviewer=True)
                 record = self.server.register.get(int(source_path.group(1)))
                 source_dir = self.server.source_dir
-                if account is None or source_dir is None:
-                    raise RegisterError("No retained order is available.", status=404)
                 digest = record["document_sha256"]
-                if not re.fullmatch(r"[0-9a-f]{64}", digest):
+                if account is None or source_dir is None or not re.fullmatch(r"[0-9a-f]{64}", digest):
                     raise RegisterError("No retained order is available.", status=404)
                 self.send_retained_pdf(source_dir, digest)
                 return
             if report_path:
                 account = self.require_account(reviewer=True)
-                report = render_report(self.server.register, int(report_path.group(1)), account)
-                self.respond(200, report.encode("utf-8"), "text/html; charset=utf-8")
+                self.respond(200, render_report(self.server.register, int(report_path.group(1)), account).encode("utf-8"),
+                             "text/html; charset=utf-8")
                 return
             if self.path == "/api/session":
-                account = self.require_account()
-                accounts = self.server.pilot.accounts if account and account["role"] == "reviewer" else None
-                ai_available = self.server.model is not None and (not account or bool(accounts))
-                ai_brief_available = self.server.model is not None and (
-                    not account or account["role"] in {"reviewer", "commissioner", "wing_head"}
-                )
-                self.json(200, {"mode": "pilot" if account else "demo", "account": account,
-                                "officers": accounts.officers() if accounts else [],
-                                "advocates": accounts.advocates() if accounts else [], "direction_types": DIRECTION_TYPES,
-                                "legal_review_choices": LEGAL_REVIEW_CHOICES if not account or accounts else {},
-                                "ai_available": ai_available, "priority_review_available": ai_available,
-                                "ai_brief_available": ai_brief_available,
-                                "verified_layouts_available": True})
+                self._handle_session_info()
                 return
             if self.path == REGISTER_PATH:
                 account = self.require_account(case_access=True)
-                review_access = account is None or account["role"] == "reviewer"
                 self.json(200, {"directions": self.server.register.list(
-                    **self.record_scope(account), include_legal_review=review_access,
+                    **self.record_scope(account), include_legal_review=account is None or account["role"] == "reviewer",
                 )})
                 return
             if self.path == ALERT_PATH:
-                account = self.require_alert_account()
-                self.json(200, {"alerts": self.server.alerts.list(account)})
+                self.json(200, {"alerts": self.server.alerts.list(self.require_alert_account())})
                 return
             if record_path and not record_path.group(2):
-                account = self.require_account(case_access=True)
-                record = self.server.register.get(int(record_path.group(1)), **self.record_scope(account))
-                if self.server.source_dir and account and account["role"] == "reviewer":
-                    record["support_upload_url"] = f'/register/{record["id"]}/support'
-                    digest = record["document_sha256"]
-                    if re.fullmatch(r"[0-9a-f]{64}", digest) and (self.server.source_dir / (digest + ".pdf")).is_file():
-                        record["retained_source_url"] = f'/register/{record["id"]}/source'
-                self.json(200, record)
+                self._handle_record_get(int(record_path.group(1)))
                 return
             if path == "/api/oversight":
                 account = self.require_account()
@@ -291,27 +333,7 @@ class ReviewHandler(BaseHTTPRequestHandler):
                     raise RegisterError("Choose no more than five dashboard filters.", status=400) from exc
                 self.json(200, dashboard(self.server.register, account, filters))
                 return
-            if self.server.pilot and self.path in {"/", "/register", "/alerts", "/oversight", "/signin", "/sample.pdf"}:
-                account = self.server.pilot.account(self.token())
-                if self.path == "/signin" and account:
-                    self.redirect("/oversight" if account["role"] in OVERSIGHT_ROLES else "/register")
-                    return
-                if self.path != "/signin" and not account:
-                    self.redirect("/signin")
-                    return
-                if self.path in {"/", "/register", "/alerts"} and account["role"] in OVERSIGHT_ROLES:
-                    self.redirect("/oversight")
-                    return
-                if self.path == "/" and account["role"] == "officer":
-                    self.redirect("/register")
-                    return
-                if self.path in {"/", "/alerts"} and account["role"] == "panel_advocate":
-                    self.redirect("/register")
-                    return
-                if self.path == "/sample.pdf" and account["role"] != "reviewer":
-                    raise RegisterError("This action requires a reviewer account.", status=403)
-            elif self.path == "/signin":
-                self.redirect("/")
+            if self._handle_pilot_page_access():
                 return
         except RegisterError as exc:
             self.json(exc.status, {"error": str(exc)})
@@ -326,51 +348,144 @@ class ReviewHandler(BaseHTTPRequestHandler):
         filename, content_type = resource
         self.respond(200, (ROOT / filename).read_bytes(), content_type)
 
+    def _handle_session_info(self):
+        account = self.require_account()
+        accounts = self.server.pilot.accounts if account and account["role"] == "reviewer" else None
+        ai_available = self.server.model is not None and (not account or bool(accounts))
+        ai_brief_available = self.server.model is not None and (
+            not account or account["role"] in {"reviewer", "commissioner", "wing_head"}
+        )
+        self.json(200, {"mode": "pilot" if account else "demo", "account": account,
+                        "officers": accounts.officers() if accounts else [],
+                        "advocates": accounts.advocates() if accounts else [], "direction_types": DIRECTION_TYPES,
+                        "legal_review_choices": LEGAL_REVIEW_CHOICES if not account or accounts else {},
+                        "ai_available": ai_available, "priority_review_available": ai_available,
+                        "ai_brief_available": ai_brief_available,
+                        "verified_layouts_available": True})
+
+    def _handle_record_get(self, record_id):
+        account = self.require_account(case_access=True)
+        record = self.server.register.get(record_id, **self.record_scope(account))
+        if self.server.source_dir and account and account["role"] == "reviewer":
+            record["support_upload_url"] = f'/register/{record["id"]}/support'
+            digest = record["document_sha256"]
+            if re.fullmatch(r"[0-9a-f]{64}", digest) and (self.server.source_dir / (digest + ".pdf")).is_file():
+                record["retained_source_url"] = f'/register/{record["id"]}/source'
+        self.json(200, record)
+
+    def _handle_court_intake(self):
+        from staging_intake import ARCHIVE, court_orders, download_pdf, order_prefix, valid_key
+        if not self.require_account(reviewer=True):
+            raise RegisterError("Sign in as a Legal Cell reviewer.", status=403)
+        body = self.read_json()
+        cnr, year = body.get("cnr"), body.get("year")
+        try:
+            if self.path.endswith("/official"):
+                from urllib.parse import urlsplit
+                url = body.get("url")
+                if not isinstance(url, str) or len(url) > 2048 or urlsplit(url).netloc not in {
+                    "judiciary.karnataka.gov.in", "ecourts.gov.in", "judgments.ecourts.gov.in",
+                    "hcservices.ecourts.gov.in", "karnatakajudiciary.kar.nic.in"
+                }:
+                    raise RegisterError("Choose a public Karnataka High Court or eCourts PDF link.")
+                self.respond(200, download_pdf(url), "application/pdf")
+            elif self.path.endswith("/respondent"):
+                from staging_intake import bda_orders
+                self.json(200, {"matches": list(bda_orders(year).values())})
+            elif self.path.endswith("/search"):
+                self.json(200, court_orders(cnr, year))
+            else:
+                key = body.get("key")
+                if not valid_key(key, order_prefix(cnr, year)):
+                    raise RegisterError("Invalid archive order.")
+                data = download_pdf(f"https://{ARCHIVE}/{key}")
+                if body.get("respondent_search") is True:
+                    from staging_intake import bda_orders
+                    entry = bda_orders(year).get(key)
+                    if not entry:
+                        raise RegisterError("This order is missing from the current respondent index.")
+                    self.server.register.log_import(hashlib.sha256(data).hexdigest(), entry)
+                self.respond(200, data, "application/pdf")
+        except OSError as exc:
+            raise RegisterError("Court archive unavailable. Retry or upload a certified copy.", status=502) from exc
+        except ValueError as exc:
+            raise RegisterError(str(exc)) from exc
+
+    def _handle_oversight_brief(self):
+        account = self.require_account()
+        if account and account["role"] == "panel_advocate":
+            raise RegisterError("Panel advocate access is limited to assigned cases.", status=403)
+        payload = self.read_json()
+        raw_filters = payload.get("filters") or {}
+        if not isinstance(raw_filters, dict) or len(raw_filters) > 5:
+            raise RegisterError("Provide valid dashboard filters for the compliance brief.", status=400)
+        query_filters = {}
+        for key, value in raw_filters.items():
+            if not isinstance(key, str) or not isinstance(value, str):
+                raise RegisterError("Dashboard filters must be text.", status=400)
+            if value:
+                query_filters[key] = [value]
+        use_ai = bool(payload.get("use_openai"))
+        if use_ai:
+            if not self.server.model:
+                raise RegisterError("OpenAI executive brief is disabled on this server.")
+            if account and account["role"] not in {"reviewer", "commissioner", "wing_head"}:
+                raise RegisterError("This account cannot request an OpenAI executive brief.", status=403)
+            if payload.get("confirmed_public_or_synthetic") is not True:
+                raise RegisterError("Confirm that this register view contains only public or synthetic records.")
+        summary = dashboard(self.server.register, account, query_filters)
+        self.json(200, generate_executive_brief(
+            summary, model=self.server.model if use_ai else None, language=payload.get("language", "en"),
+        ))
+
+    def _handle_record_post(self, route):
+        record_id, action = int(route.group(1)), route.group(2)
+        if action == "/deadline-preview":
+            self.require_account(reviewer=True)
+            record = self.server.register.get(record_id)
+            self.json(200, project(record["evidence"], self.read_json()))
+        elif action == "/events":
+            self.add_event(record_id, self.require_account(case_access=True))
+        elif action == "/case-links":
+            account = self.require_account(reviewer=True)
+            payload = self.read_json()
+            if account:
+                payload["actor"] = account["username"]
+            self.json(200, self.server.register.update_case_link(record_id, payload))
+        elif action == "/case-comparison":
+            self.require_account(reviewer=True)
+            if not self.server.model:
+                raise RegisterError("OpenAI case comparison is disabled on this server.")
+            self.json(200, compare_cases(self.server.register, record_id, self.read_json(), self.server.model))
+        elif action == "/priority-review":
+            self.require_account(reviewer=True)
+            if not self.server.model:
+                raise RegisterError("OpenAI priority review is disabled on this server.")
+            if self.read_json().get("confirmed_public_or_synthetic") is not True:
+                raise RegisterError("Confirm that this record is public or synthetic.")
+            self.json(200, review_priority(self.server.register.get(record_id), self.server.model))
+        elif action == "/advocate-access":
+            account = self.require_account(reviewer=True)
+            if not account:
+                raise RegisterError("Advocate assignments require a signed-in pilot reviewer.", status=403)
+            grants = self.server.register.update_advocate_access(record_id, self.read_json(), account["username"])
+            self.json(200, {"case_advocates": grants})
+        else:
+            self.json(404, {"error": "Endpoint not found."})
+
     def do_POST(self):
-        expected_origin = f"http://{self.headers.get('Host')}"
+        host = self.headers.get("Host")
+        expected_origins = {f"http://{host}"}
+        if self.server.public_origin:
+            expected_origins.add(self.server.public_origin)
         origin = self.headers.get("Origin")
-        if not self.valid_host() or (origin != expected_origin and (origin or self.server.pilot)):
+        if not self.valid_host() or (origin not in expected_origins and (origin or self.server.pilot)):
             self.json(403, {"error": "Open this prototype using its local address."})
             return
         try:
             support_path = SUPPORT_PATH.fullmatch(self.path)
             if self.path in {"/api/court/search", "/api/court/download", "/api/court/respondent", "/api/court/official"}:
-                from staging_intake import ARCHIVE, court_orders, download_pdf, order_prefix, valid_key
-                if not self.require_account(reviewer=True):
-                    raise RegisterError("Sign in as a Legal Cell reviewer.", status=403)
-                body = self.read_json()
-                cnr, year = body.get("cnr"), body.get("year")
-                try:
-                    if self.path.endswith("/official"):
-                        from urllib.parse import urlsplit
-                        url = body.get("url")
-                        if not isinstance(url, str) or len(url) > 2048 or urlsplit(url).netloc not in {
-                            "judiciary.karnataka.gov.in", "ecourts.gov.in", "judgments.ecourts.gov.in",
-                            "hcservices.ecourts.gov.in", "karnatakajudiciary.kar.nic.in"
-                        }:
-                            raise RegisterError("Choose a public Karnataka High Court or eCourts PDF link.")
-                        self.respond(200, download_pdf(url), "application/pdf")
-                    elif self.path.endswith("/respondent"):
-                        from staging_intake import bda_orders
-                        self.json(200, {"matches": list(bda_orders(year).values())})
-                    elif self.path.endswith("/search"):
-                        self.json(200, court_orders(cnr, year))
-                    else:
-                        key = body.get("key")
-                        if not valid_key(key, order_prefix(cnr, year)):
-                            raise RegisterError("Invalid archive order.")
-                        data = download_pdf(f"https://{ARCHIVE}/{key}")
-                        if body.get("respondent_search") is True:
-                            from staging_intake import bda_orders
-                            entry = bda_orders(year).get(key)
-                            if not entry:
-                                raise RegisterError("This order is missing from the current respondent index.")
-                            self.server.register.log_import(hashlib.sha256(data).hexdigest(), entry)
-                        self.respond(200, data, "application/pdf")
-                except OSError as exc:
-                    raise RegisterError("Court archive unavailable. Retry or upload a certified copy.", status=502) from exc
-                except ValueError as exc:
-                    raise RegisterError(str(exc)) from exc
+                self._handle_court_intake()
                 return
             if self.path == "/api/limitation":
                 from register import limitation_projection
@@ -404,42 +519,17 @@ class ReviewHandler(BaseHTTPRequestHandler):
             elif self.server.pilot and self.path == "/api/login":
                 payload = self.read_json()
                 token = self.server.pilot.login(payload.get("username"), payload.get("password"), self.token(), payload.get("code"))
-                self.json(200, {"signed_in": True}, (("Set-Cookie", session_cookie(token)),))
+                self.json(200, {"signed_in": True}, (("Set-Cookie", session_cookie(token, secure=self.server.is_https)),))
             elif self.server.pilot and self.path == "/api/logout":
                 self.server.pilot.logout(self.token())
-                self.json(200, {"signed_out": True}, (("Set-Cookie", session_cookie(None)),))
+                self.json(200, {"signed_out": True}, (("Set-Cookie", session_cookie(None, secure=self.server.is_https)),))
             elif self.path == "/api/extract":
                 self.require_account(reviewer=True)
                 self.extract()
             elif self.path == REGISTER_PATH:
                 self.add_direction(self.require_account(reviewer=True))
             elif self.path == "/api/oversight/brief":
-                account = self.require_account()
-                if account and account["role"] == "panel_advocate":
-                    raise RegisterError("Panel advocate access is limited to assigned cases.", status=403)
-                payload = self.read_json()
-                raw_filters = payload.get("filters") or {}
-                if not isinstance(raw_filters, dict) or len(raw_filters) > 5:
-                    raise RegisterError("Provide valid dashboard filters for the compliance brief.", status=400)
-                query_filters = {}
-                for key, value in raw_filters.items():
-                    if not isinstance(key, str) or not isinstance(value, str):
-                        raise RegisterError("Dashboard filters must be text.", status=400)
-                    if value:
-                        query_filters[key] = [value]
-                use_ai = bool(payload.get("use_openai"))
-                if use_ai:
-                    if not self.server.model:
-                        raise RegisterError("OpenAI executive brief is disabled on this server.")
-                    if account and account["role"] not in {"reviewer", "commissioner", "wing_head"}:
-                        raise RegisterError("This account cannot request an OpenAI executive brief.", status=403)
-                    if payload.get("confirmed_public_or_synthetic") is not True:
-                        raise RegisterError("Confirm that this register view contains only public or synthetic records.")
-                language = payload.get("language", "en")
-                summary = dashboard(self.server.register, account, query_filters)
-                self.json(200, generate_executive_brief(
-                    summary, model=self.server.model if use_ai else None, language=language,
-                ))
+                self._handle_oversight_brief()
             elif self.path == "/api/deadlines/preview":
                 self.require_account(reviewer=True)
                 payload = self.read_json()
@@ -452,38 +542,8 @@ class ReviewHandler(BaseHTTPRequestHandler):
                     self.json(200, self.server.alerts.acknowledge(
                         int(alert_action.group(2)), self.require_alert_account(), legal_review=bool(alert_action.group(1)),
                     ))
-                elif route and route.group(2) == "/deadline-preview":
-                    self.require_account(reviewer=True)
-                    record = self.server.register.get(int(route.group(1)))
-                    self.json(200, project(record["evidence"], self.read_json()))
-                elif route and route.group(2) == "/events":
-                    self.add_event(int(route.group(1)), self.require_account(case_access=True))
-                elif route and route.group(2) == "/case-links":
-                    account = self.require_account(reviewer=True)
-                    payload = self.read_json()
-                    if account:
-                        payload["actor"] = account["username"]
-                    self.json(200, self.server.register.update_case_link(int(route.group(1)), payload))
-                elif route and route.group(2) == "/case-comparison":
-                    self.require_account(reviewer=True)
-                    if not self.server.model:
-                        raise RegisterError("OpenAI case comparison is disabled on this server.")
-                    payload = self.read_json()
-                    self.json(200, compare_cases(self.server.register, int(route.group(1)), payload, self.server.model))
-                elif route and route.group(2) == "/priority-review":
-                    self.require_account(reviewer=True)
-                    if not self.server.model:
-                        raise RegisterError("OpenAI priority review is disabled on this server.")
-                    if self.read_json().get("confirmed_public_or_synthetic") is not True:
-                        raise RegisterError("Confirm that this record is public or synthetic.")
-                    record = self.server.register.get(int(route.group(1)))
-                    self.json(200, review_priority(record, self.server.model))
-                elif route and route.group(2) == "/advocate-access":
-                    account = self.require_account(reviewer=True)
-                    if not account:
-                        raise RegisterError("Advocate assignments require a signed-in pilot reviewer.", status=403)
-                    grants = self.server.register.update_advocate_access(int(route.group(1)), self.read_json(), account["username"])
-                    self.json(200, {"case_advocates": grants})
+                elif route and route.group(2):
+                    self._handle_record_post(route)
                 else:
                     self.json(404, {"error": "Endpoint not found."})
         except RegisterError as exc:
@@ -594,6 +654,8 @@ class ReviewHandler(BaseHTTPRequestHandler):
         digest, candidate = verify_evidence(self.server.evidence_secret, payload)
         calculation = approved_projection(candidate, payload)
         record_id, created = self.server.register.add(payload, digest, candidate, deadline_calculation=calculation, require_review=bool(account))
+        if created:
+            self.server.dispatch_assignment_notice(record_id, payload.get("reviewer") or "Legal Cell")
         self.json(201 if created else 200, {"id": record_id, "created": created})
 
     def add_event(self, record_id, account):
@@ -620,12 +682,21 @@ class ReviewHandler(BaseHTTPRequestHandler):
         if payload.get("action") == "deadline" and payload.get("deadline_projection") is not None:
             record = self.server.register.get(record_id, officer)
             calculation = approved_projection(record["evidence"], payload)
-        self.json(200, self.server.register.record_event(record_id, payload, officer, deadline_calculation=calculation))
+        result = self.server.register.record_event(record_id, payload, officer, deadline_calculation=calculation)
+        if payload.get("action") == "assign":
+            self.server.dispatch_assignment_notice(record_id, payload.get("actor") or "Legal Cell")
+        self.json(200, result)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--port", type=int, default=8765)
+    parser.add_argument("--host", default=os.environ.get("KAVACH_HOST", "127.0.0.1"),
+                        help="Bind address (default 127.0.0.1; use 0.0.0.0 inside a container behind Nginx TLS).")
+    parser.add_argument("--port", type=int, default=int(os.environ.get("KAVACH_PORT", "8765")))
+    parser.add_argument("--public-origin", default=os.environ.get("KAVACH_PUBLIC_ORIGIN"),
+                        help="Public HTTPS origin when deployed behind Nginx (e.g. https://kavach.example.in).")
+    parser.add_argument("--contacts", type=Path, default=(Path(os.environ["BDA_CONTACTS_FILE"]) if os.environ.get("BDA_CONTACTS_FILE") else None),
+                        help="Optional JSON contacts map for live SMTP/Resend email delivery with sandbox fallback.")
     parser.add_argument("--ai-model", metavar="MODEL", nargs="?", const=DEFAULT_MODEL,
                         help="Enable optional OpenAI suggestions for approved PDFs. Requires OPENAI_API_KEY.")
     parser.add_argument("--check-openai", action="store_true",
@@ -641,18 +712,20 @@ def main():
     if args.check_openai and not args.ai_model:
         parser.error("Use --check-openai with --ai-model.")
     try:
+        contacts = json.loads(args.contacts.read_text(encoding="utf-8-sig")) if args.contacts else None
         pilot = PilotSessions(PilotAccounts(args.pilot_db), require_mfa=args.require_mfa) if args.pilot_db else None
         register = Register(args.pilot_db or args.register_db or ROOT / "data" / "register.sqlite3")
         model = OpenAIModel(args.ai_model) if args.ai_model else None
-        server = ReviewServer(("127.0.0.1", args.port), register, pilot=pilot, model=model, source_dir=args.source_dir)
-    except (RegisterError, ValueError) as exc:
+        server = ReviewServer((args.host, args.port), register, pilot=pilot, model=model, source_dir=args.source_dir,
+                              public_origin=args.public_origin, contacts=contacts)
+    except (RegisterError, ValueError, OSError) as exc:
         parser.exit(1, f"{exc}\n")
     try:
         with server:
             if args.check_openai:
                 model.check_connection()
                 print(f"OpenAI accepted a structured test request on {model.name}.", flush=True)
-            print(f"BDA order review is listening at http://127.0.0.1:{server.server_port}", flush=True)
+            print(f"BDA order review is listening at http://{args.host}:{server.server_port}", flush=True)
             server.serve_forever()
     except ModelError as exc:
         parser.exit(1, f"{exc}\n")

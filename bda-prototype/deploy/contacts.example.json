@@ -1,0 +1,23 @@
+{
+  "legal-cell": {
+    "email": "legal-cell-demo@example.in"
+  },
+  "Deputy Secretary · Estate / Allotment": {
+    "email": "estate-officer-demo@example.in"
+  },
+  "SLAO · Land Acquisition": {
+    "email": "slao-demo@example.in"
+  },
+  "Executive Engineer · Engineering": {
+    "email": "engineering-demo@example.in"
+  },
+  "Law Officer · Legal Cell": {
+    "email": "legal-cell-demo@example.in"
+  },
+  "mock-engineering": {
+    "email": "engineering-demo@example.in"
+  },
+  "mock-land": {
+    "email": "slao-demo@example.in"
+  }
+}

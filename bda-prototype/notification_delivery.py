@@ -3,11 +3,15 @@ import argparse
 import base64
 from contextlib import closing
 from datetime import datetime
+from email.message import EmailMessage
+from email.utils import make_msgid
 from hashlib import sha256
 import json
 import os
 from pathlib import Path
 import re
+import smtplib
+import ssl
 from urllib.error import HTTPError
 from urllib.parse import urlencode
 from urllib.request import Request, build_opener
@@ -15,6 +19,7 @@ from urllib.request import Request, build_opener
 from ai_extraction import NoRedirects
 from deadline_alerts import DeadlineAlerts
 from register import IST, Register, case_key, timestamp
+from staging_delivery import capture as capture_sandbox
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS notification_logs (
@@ -91,10 +96,57 @@ def deliver(register, contacts, send, today=None):
     return counts
 
 
-def provider(channel, address, body, key):
+def smtp_configured():
+    return bool(os.environ.get("BDA_SMTP_HOST", "").strip() and (
+        os.environ.get("BDA_SMTP_FROM", "").strip() or os.environ.get("BDA_SMTP_USER", "").strip()
+    ))
+
+
+def email_provider_configured():
+    return smtp_configured() or bool(os.environ.get("BDA_RESEND_KEY", "").strip() and os.environ.get("BDA_RESEND_FROM", "").strip())
+
+
+def send_smtp_email(address, subject, body, key):
+    """Send a real TLS-encrypted email via AWS SES Mumbai, Gmail SMTP, or any standard SMTP relay."""
+    host = os.environ["BDA_SMTP_HOST"].strip()
+    port = int(os.environ.get("BDA_SMTP_PORT", "587"))
+    username = os.environ.get("BDA_SMTP_USER", "").strip()
+    password = os.environ.get("BDA_SMTP_PASS", "").strip()
+    sender = (os.environ.get("BDA_SMTP_FROM") or username).strip()
+    if not sender:
+        raise ValueError("Set BDA_SMTP_FROM or BDA_SMTP_USER for SMTP delivery.")
+    msg = EmailMessage()
+    msg["From"] = sender
+    msg["To"] = address
+    msg["Subject"] = subject
+    msg_id = make_msgid(domain=sender.split("@", 1)[-1] if "@" in sender else "kavach.local")
+    msg["Message-ID"] = msg_id
+    msg["X-KAVACH-Idempotency-Key"] = key
+    msg.set_content(body)
+    context = ssl.create_default_context()
+    if port == 465:
+        with smtplib.SMTP_SSL(host, port, timeout=12, context=context) as client:
+            if username:
+                client.login(username, password)
+            client.send_message(msg)
+    else:
+        with smtplib.SMTP(host, port, timeout=12) as client:
+            client.ehlo()
+            if os.environ.get("BDA_SMTP_STARTTLS", "1").strip() != "0":
+                client.starttls(context=context)
+                client.ehlo()
+            if username:
+                client.login(username, password)
+            client.send_message(msg)
+    return f"smtp:{msg_id.strip('<>')}"
+
+
+def provider(channel, address, body, key, *, subject="BDA deadline notice"):
     if channel == "email":
+        if smtp_configured():
+            return send_smtp_email(address, subject, body, key)
         payload = json.dumps({"from": os.environ["BDA_RESEND_FROM"], "to": [address],
-                              "subject": "BDA deadline notice", "text": body}).encode()
+                              "subject": subject, "text": body}).encode()
         req = Request("https://api.resend.com/emails", payload, {
             "Authorization": "Bearer " + os.environ["BDA_RESEND_KEY"],
             "Content-Type": "application/json", "Idempotency-Key": key,
@@ -116,6 +168,64 @@ def provider(channel, address, body, key):
         return str(json.load(response)[field])
 
 
+def deliver_with_fallback(register, contacts, *, today=None, send=None):
+    """Deliver deadline alerts via SMTP/Resend when configured, always keeping sandbox outbox as fallback."""
+    if not contacts or (send is None and not email_provider_configured()):
+        sandbox = capture_sandbox(register, today=today)
+        return {"mode": "sandbox_fallback", "sandbox": sandbox, "live": None}
+    counts = deliver(register, contacts, send or provider, today=today)
+    if counts["unknown"] or counts["rejected"]:
+        sandbox = capture_sandbox(register, today=today)
+        return {"mode": "live_with_sandbox_fallback", "live": counts, "sandbox": sandbox}
+    return {"mode": "live", "live": counts, "sandbox": None}
+
+
+def notify_assignment(register, contacts, record, *, actor, public_origin=None, send=None):
+    """Send an immediate assignment email (or capture in sandbox outbox) when a direction is assigned."""
+    officer = record.get("officer") or ""
+    email_targets = [addr for ch, addr in endpoints(contacts or {}, {"audience": "officer", "recipient": officer}) if ch == "email"]
+    if not email_targets:
+        email_targets = [addr for ch, addr in endpoints(contacts or {}, {"audience": "reviewer", "recipient": None}) if ch == "email"]
+    due = record.get("due_date") or "Unconfirmed (verify starting event date)"
+    link = f"{public_origin.rstrip('/')}/register#direction-{record['id']}" if public_origin else f"/register#direction-{record['id']}"
+    subject = f"KAVACH BDA Assignment · {record['case_reference']} ({record['wing']})"
+    body = (
+        f"A court direction has been assigned in KAVACH (BDA Court Compliance Monitor).\n\n"
+        f"Case Reference : {record['case_reference']}\n"
+        f"Responsible Wing: {record['wing']}\n"
+        f"Assigned Officer: {officer}\n"
+        f"Verified Due Date: {due}\n"
+        f"Assigned By     : {actor}\n"
+        f"Register Link   : {link}\n\n"
+        f"Direction Excerpt:\n{record.get('direction', '')[:600]}\n"
+    )
+    key = sha256(json.dumps(["assignment", record["id"], officer, record.get("updated_at") or ""]).encode()).hexdigest()
+    delivered = []
+    if email_targets and (send is not None or email_provider_configured()):
+        sender = send or (lambda ch, addr, txt, k: provider(ch, addr, txt, k, subject=subject))
+        for address in email_targets:
+            try:
+                pid = sender("email", address, body, key)
+                delivered.append({"recipient": address, "status": "accepted", "provider_id": pid})
+            except (HTTPError, OSError, ValueError, KeyError, smtplib.SMTPException) as exc:
+                delivered.append({"recipient": address, "status": "fallback_sandbox", "error": str(exc)})
+    if not delivered or any(item["status"] != "accepted" for item in delivered):
+        with closing(register.connect()) as db, db:
+            db.execute("""
+                CREATE TABLE IF NOT EXISTS staging_messages (
+                    kind TEXT, alert_id INTEGER, channel TEXT, recipient TEXT,
+                    payload TEXT, captured_at TEXT,
+                    PRIMARY KEY (kind, alert_id, channel)
+                )
+            """)
+            db.execute(
+                "INSERT OR REPLACE INTO staging_messages VALUES (?, ?, ?, ?, ?, ?)",
+                ("assignment", record["id"], "email", officer or "legal-cell", f"Subject: {subject}\n\n{body}", timestamp()),
+            )
+        return {"mode": "sandbox_fallback", "delivered": delivered}
+    return {"mode": "live", "delivered": delivered}
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--db", type=Path, required=True)
@@ -128,12 +238,13 @@ if __name__ == "__main__":
     register = Register(args.db)
     selected = list(pending(DeadlineAlerts(register).list(None), contacts))
     if not args.deliver:
-        print(json.dumps({"mode": "dry-run", "current_destinations": len(selected)}))
+        print(json.dumps({"mode": "dry-run", "current_destinations": len(selected), "smtp_configured": smtp_configured()}))
     else:
-        required = {"email": ["BDA_RESEND_KEY", "BDA_RESEND_FROM"],
-                    "sms": ["BDA_TWILIO_ACCOUNT_SID", "BDA_TWILIO_AUTH_TOKEN", "BDA_TWILIO_SMS_FROM"],
-                    "whatsapp": ["BDA_TWILIO_ACCOUNT_SID", "BDA_TWILIO_AUTH_TOKEN", "BDA_TWILIO_WHATSAPP_FROM"]}
-        missing = sorted({name for entry in selected for name in required[entry[3]] if not os.getenv(name)})
-        if missing:
-            parser.error("Missing variables: " + ", ".join(missing))
-        print(json.dumps(deliver(register, contacts, provider)))
+        if not smtp_configured():
+            required = {"email": ["BDA_RESEND_KEY", "BDA_RESEND_FROM"],
+                        "sms": ["BDA_TWILIO_ACCOUNT_SID", "BDA_TWILIO_AUTH_TOKEN", "BDA_TWILIO_SMS_FROM"],
+                        "whatsapp": ["BDA_TWILIO_ACCOUNT_SID", "BDA_TWILIO_AUTH_TOKEN", "BDA_TWILIO_WHATSAPP_FROM"]}
+            missing = sorted({name for entry in selected for name in required[entry[3]] if not os.getenv(name)})
+            if missing:
+                parser.error("Missing variables (or configure BDA_SMTP_HOST/BDA_SMTP_USER/BDA_SMTP_PASS): " + ", ".join(missing))
+        print(json.dumps(deliver_with_fallback(register, contacts)))
