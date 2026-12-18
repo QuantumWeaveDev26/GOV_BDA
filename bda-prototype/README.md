@@ -1,4 +1,8 @@
-# BDA court order review prototype
+# KAVACH (ಕವಚ)
+
+**Karnataka AI-based Verification & Alerting for Court Honour**
+
+*Proactive Bilingual Compliance & Contempt-Risk Shield for the Bangalore Development Authority*
 
 See the [role rehearsal and staging gateway guide](STAGING.md) for MFA setup, the calendar, reviewer exports and reminder delivery. Authenticated pilot runs use local processing only. Optional external model examples apply only to isolated public or synthetic demos.
 

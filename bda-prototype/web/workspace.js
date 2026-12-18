@@ -48,7 +48,9 @@
     }
   });
   const today = new Date().toLocaleDateString('sv-SE', {timeZone: 'Asia/Kolkata'});
-  top.append(menu, make('strong', 'Court compliance'), tools);
+  const product = make('strong', 'KAVACH', 'app-product');
+  product.setAttribute('aria-label', 'KAVACH (ಕವಚ)');
+  top.append(menu, product, tools);
   const date = make('time','','work-date');
   date.dateTime = today;
   const updateDate = () => {

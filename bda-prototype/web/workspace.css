@@ -302,3 +302,10 @@ html[lang=kn] .month strong {font-size:11px;overflow-wrap:anywhere}
 }
 
 #nic-dialog pre {white-space:pre-wrap; overflow-wrap:anywhere; max-height:55vh; overflow:auto; background:#f0f5f3; padding:16px}
+
+.brand {font-size:clamp(23px,2vw,27px);letter-spacing:.055em;grid-template-columns:34px 1fr}
+.brand svg {width:31px;height:31px}
+.brand-kannada {display:block;font:600 15px/1.6 "Nirmala UI","Noto Sans Kannada",sans-serif;letter-spacing:normal;color:#d1e2db}
+.app-bar .app-product {letter-spacing:.085em}
+.product-tagline {color:var(--muted);font-weight:500}
+@media(max-width:365px){.app-bar strong.app-product {display:block;font-size:13px}}

@@ -3,7 +3,8 @@
     'Court order review': 'ನ್ಯಾಯಾಲಯದ ಆದೇಶ ಪರಿಶೀಲನೆ',
     'Choose PDFs': 'ಪಿಡಿಎಫ್ ಆಯ್ಕೆಮಾಡಿ',
     'Calendar': 'ಕ್ಯಾಲೆಂಡರ್',
-    'Court compliance': 'ನ್ಯಾಯಾಲಯದ ಆದೇಶ ಪಾಲನೆ',
+    'Karnataka AI-based Verification & Alerting for Court Honour': 'ನ್ಯಾಯಾಲಯದ ಗೌರವಕ್ಕಾಗಿ ಕರ್ನಾಟಕದ ಎಐ ಆಧಾರಿತ ಪರಿಶೀಲನೆ ಮತ್ತು ಎಚ್ಚರಿಕೆ ವ್ಯವಸ್ಥೆ',
+    'Proactive Bilingual Compliance & Contempt-Risk Shield for the Bangalore Development Authority': 'ಬೆಂಗಳೂರು ಅಭಿವೃದ್ಧಿ ಪ್ರಾಧಿಕಾರಕ್ಕಾಗಿ ದ್ವಿಭಾಷಾ ನ್ಯಾಯಾಲಯ ಆದೇಶ ಪಾಲನೆ ಮತ್ತು ನ್ಯಾಯಾಂಗ ನಿಂದನೆಯ ಅಪಾಯದ ಮುನ್ನೆಚ್ಚರಿಕೆ ವ್ಯವಸ್ಥೆ',
     'Advanced OCR settings': 'ಸುಧಾರಿತ OCR ಸೆಟ್ಟಿಂಗ್‌ಗಳು',
     'Authenticator code (MFA accounts)': 'ದೃಢೀಕರಣ ಕೋಡ್ (MFA ಖಾತೆಗಳು)',
     'Document settings': 'ದಾಖಲೆ ಸೆಟ್ಟಿಂಗ್‌ಗಳು',
@@ -341,7 +342,7 @@ View staging JSON Schema|ಪರೀಕ್ಷಾ JSON ಸ್ಕೀಮಾ ನೋಡ
     for (const btn of group.children) btn.setAttribute('aria-pressed',String(btn.lang === language));
     for (const [el,key,en,kn] of attrs) el.setAttribute(key, language==='kn'?kn:en);
     walk(document.body, initial);
-    document.title = document.querySelector('h1')?.textContent.trim() + ' | BDA';
+    document.title = document.querySelector('h1')?.textContent.trim() + ' | KAVACH';
     const brief = document.querySelector('#brief-language');
     if (brief) brief.value = language;
     window.dispatchEvent(new Event('bda-language'));

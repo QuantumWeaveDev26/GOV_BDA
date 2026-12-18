@@ -1,4 +1,8 @@
-# BDA court order compliance web app
+# KAVACH (ಕವಚ)
+
+**Karnataka AI-based Verification & Alerting for Court Honour**
+
+*Proactive Bilingual Compliance & Contempt-Risk Shield for the Bangalore Development Authority*
 
 Review English and Kannada orders, verify directions and dates, assign work to officers, and track compliance through the register, alerts and oversight dashboard.
 
