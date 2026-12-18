@@ -48,6 +48,46 @@ class AlertTests(unittest.TestCase):
             version=self.register.get(record)["version"], **fields,
         ))
 
+    def test_live_adapter_claim_and_deadline_change(self):
+        from notification_delivery import deliver
+        from unittest.mock import Mock
+        record = self.direction("2026-12-13")
+        contacts = {"officer-one": {"email": "review@example.org", "sms": "+919000000001"}}
+        transport = Mock(return_value="provider-reference")
+        self.assertEqual(deliver(self.register, contacts, transport, TODAY)["accepted"], 2)
+        self.assertEqual(deliver(self.register, contacts, transport, TODAY)["accepted"], 0)
+        self.event(record, "deadline", verified_due_date="2026-12-14", deadline_basis="Verified later date")
+        self.assertEqual(deliver(self.register, contacts, transport, TODAY)["accepted"], 2)
+        with closing(self.register.connect()) as db:
+            self.assertEqual(db.execute("SELECT count(*) FROM notification_logs WHERE status='accepted'").fetchone()[0], 4)
+
+    def test_stale_queued_notice_is_cancelled(self):
+        from notification_delivery import deliver, pending, SCHEMA
+        from unittest.mock import Mock
+        record = self.direction("2026-12-13")
+        contacts = {"officer-one": {"email": "review@example.org"}}
+        key, kind, alert, channel, address = next(pending(self.alerts.list(None, TODAY), contacts))
+        with closing(self.register.connect()) as db, db:
+            db.execute(SCHEMA)
+            db.execute("INSERT INTO notification_logs VALUES (?, ?, ?, ?, ?, 'queued', NULL, 'test')",
+                       (key, kind, alert["id"], address, channel))
+        self.event(record, "deadline", verified_due_date="2026-12-26", deadline_basis="Updated order")
+        transport = Mock()
+        deliver(self.register, contacts, transport, TODAY)
+        transport.assert_not_called()
+        with closing(self.register.connect()) as db:
+            self.assertEqual(db.execute("SELECT status FROM notification_logs").fetchone()[0], "cancelled")
+
+    def test_uncertain_provider_is_not_resent(self):
+        from notification_delivery import deliver
+        from unittest.mock import Mock
+        self.direction("2026-12-13")
+        contacts = {"officer-one": {"email": "review@example.org"}}
+        transport = Mock(side_effect=TimeoutError)
+        self.assertEqual(deliver(self.register, contacts, transport, TODAY)["unknown"], 1)
+        self.assertEqual(deliver(self.register, contacts, transport, TODAY)["skipped"], 1)
+        transport.assert_called_once()
+
     def test_staging_bridge_scopes_retries_and_suppresses_acknowledged_notices(self):
         record = self.direction("2026-12-09")
         packets = list(notices(self.register, TODAY))

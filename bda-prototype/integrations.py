@@ -56,6 +56,25 @@ def handoff(row, kind):
     return envelope(OPERATIONS[kind], data)
 
 
+def nic_preview(row):
+    if not row.get("reviewer"):
+        raise ValueError("A verified reviewer is required.")
+    return {
+        "mode": "preview-only",
+        "mapping": "BDA proposed NIC field mapping",
+        "payload": {
+            "FileNo": None,
+            "Subject": "Court compliance · " + row["case_reference"],
+            "OperativeDirection": row["direction"],
+            "DueDate": row["due_date"],
+            "WingOfficer": row.get("officer") or None,
+        },
+        "caseLinks": [link for link in row.get("case_links", []) if not link.get("withdrawn_at")],
+        "caseReference": row["case_reference"],
+        "directionId": row["id"],
+    }
+
+
 def notices(register, today=None):
     today = today or datetime.now(IST).date()
     alerts = DeadlineAlerts(register)

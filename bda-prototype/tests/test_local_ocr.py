@@ -31,3 +31,13 @@ class LocalOCRTests(unittest.TestCase):
         for field, expected in [("survey_numbers", "123/4"), ("site_numbers", "57")]:
             self.assertEqual([1, 2], [item["page"] for item in metadata[field]])
             self.assertTrue(all(expected in item["value"] for item in metadata[field]))
+
+    def test_public_kannada_page_five_glyphs(self):
+        fixture = json.loads((FIXTURES / "validation-labels.json").read_text(encoding="utf8"))["paired_kannada"]
+        data = fixture_bytes(FIXTURES / fixture["file"], fixture)
+        result = extract_order(data, local_ocr=True, scan_page=5)
+        text = result["ocr_review"][0]["text"]
+        self.assertEqual(text.count("ರದ್ದುಪಡಿಸಲಾಗಿದೆ"), 2)
+        self.assertNotIn("ರದ್ದುಶಡಿಸಲಾಗಿದೆ", text)
+        for check in score(result, fixture):
+            self.assertTrue(check["passed"], check)

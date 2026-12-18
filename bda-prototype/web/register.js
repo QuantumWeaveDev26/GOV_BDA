@@ -270,6 +270,39 @@ function renderDetail(record) {
   }
   byId('efile-export').hidden = Boolean(account && account.role !== 'reviewer');
   byId('efile-export').onclick = () => window.location.assign('/api/eoffice/' + record.id + '/efile');
+  const nicButton = byId('nic-preview');
+  nicButton.hidden = byId('efile-export').hidden;
+  nicButton.onclick = async () => {
+    const dialog = byId('nic-dialog');
+    const status = byId('nic-status');
+    const output = byId('nic-payload');
+    const link = byId('nic-download');
+    if (link.href) URL.revokeObjectURL(link.href);
+    link.removeAttribute('href');
+    link.hidden = true;
+    output.textContent = '';
+    status.textContent = 'Loading preview…';
+    dialog.showModal();
+    const controller = new AbortController();
+    dialog.addEventListener('close', () => {
+      controller.abort();
+      if (link.href) URL.revokeObjectURL(link.href);
+      link.removeAttribute('href');
+    }, {once: true});
+    try {
+      const response = await fetch('/api/eoffice/' + record.id + '/preview', {signal: controller.signal});
+      if (!response.ok) throw new Error('Preview unavailable.');
+      const preview = await response.json();
+      if (controller.signal.aborted) return;
+      const json = JSON.stringify(preview, null, 2);
+      output.textContent = json;
+      link.href = URL.createObjectURL(new Blob([json], {type: 'application/json'}));
+      link.hidden = false;
+      status.textContent = '';
+    } catch (failure) {
+      if (!controller.signal.aborted) status.textContent = failure.message;
+    }
+  };
   byId('handoff').hidden = account?.role !== 'reviewer';
   byId('eoffice').href = '/api/eoffice/' + record.id;
   const caseReport = byId('case-report');

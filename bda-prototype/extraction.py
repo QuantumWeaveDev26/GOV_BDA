@@ -188,13 +188,13 @@ def document_texts(document):
     return pages, warnings
 
 
-def render_page_images(document, page_numbers, max_edge, image_format):
+def render_page_images(document, page_numbers, max_edge, image_format, *, max_scale=3.0):
     images = {}
     for number in page_numbers:
         page = document[number - 1]
         try:
             width, height = page.get_size()
-            scale = min(3.0, max_edge / max(width, height))
+            scale = min(max_scale, max_edge / max(width, height))
             bitmap = page.render(scale=scale, grayscale=True)
             try:
                 with io.BytesIO() as encoded:
@@ -507,7 +507,7 @@ def local_transcripts(data, numbers):
     script = Path(__file__).with_name("local_ocr.cjs")
     for start in range(0, len(numbers), 4):
         with PDFIUM_LOCK, pdfium.PdfDocument(data) as document:
-            images = render_page_images(document, numbers[start:start + 4], OCR_MAX_EDGE, "PNG")
+            images = render_page_images(document, numbers[start:start + 4], OCR_MAX_EDGE, "PNG", max_scale=3.5)
         try:
             result = subprocess.run(["node", str(script)], input=json.dumps(images).encode(),
                                     capture_output=True, check=True, timeout=150)

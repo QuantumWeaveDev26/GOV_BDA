@@ -1,0 +1,488 @@
+[
+  {
+    "source": "https://www.greentribunal.gov.in/sites/default/files/news_updates/EA%2010%20of%202023%20Report%20by%20R1.pdf",
+    "sha256": "7f10d516b714efded6d6b424030b54af2ffe2e3510cf1d1dc28f626ad373948a",
+    "page": 19,
+    "line_bbox": {
+      "x0": 585,
+      "y0": 534,
+      "x1": 821,
+      "y1": 580
+    },
+    "text": "ಅನೌಪಚಾರಿಕ ಟಿಪ್ಪಣಿ",
+    "crop": [
+      0,
+      0,
+      1,
+      1
+    ]
+  },
+  {
+    "source": "https://www.greentribunal.gov.in/sites/default/files/news_updates/OA%2037%20of%202023%20Report%20by%20R2.pdf",
+    "sha256": "7a73358f9090e7f8ed8359bd972ffac7ab3fd8b00859a3ca104a94219a4a7a8c",
+    "page": 4,
+    "line_bbox": {
+      "x0": 828,
+      "y0": 272,
+      "x1": 962,
+      "y1": 306
+    },
+    "text": "ಕರ್ನಾಟಕ ಸರ್ಕಾರ",
+    "crop": [
+      0,
+      0.35,
+      1,
+      1
+    ]
+  },
+  {
+    "source": "https://www.greentribunal.gov.in/sites/default/files/news_updates/OA%2037%20of%202023%20Report%20by%20R2.pdf",
+    "sha256": "7a73358f9090e7f8ed8359bd972ffac7ab3fd8b00859a3ca104a94219a4a7a8c",
+    "page": 4,
+    "line_bbox": {
+      "x0": 819,
+      "y0": 321,
+      "x1": 967,
+      "y1": 341
+    },
+    "text": "(ಕಂದಾಯ ಇಲಾಖೆ)",
+    "crop": [
+      0,
+      0,
+      1,
+      1
+    ]
+  },
+  {
+    "source": "https://www.greentribunal.gov.in/sites/default/files/news_updates/OA%2037%20of%202023%20Report%20by%20R2.pdf",
+    "sha256": "7a73358f9090e7f8ed8359bd972ffac7ab3fd8b00859a3ca104a94219a4a7a8c",
+    "page": 4,
+    "line_bbox": {
+      "x0": 202,
+      "y0": 560,
+      "x1": 486,
+      "y1": 596
+    },
+    "text": "ಮಾನ್ಯ ಜಿಲ್ಲಾಧಿಕಾರಿಗಳು,",
+    "crop": [
+      0,
+      0,
+      1,
+      1
+    ]
+  },
+  {
+    "source": "https://www.greentribunal.gov.in/sites/default/files/news_updates/OA%2037%20of%202023%20Report%20by%20R2.pdf",
+    "sha256": "7a73358f9090e7f8ed8359bd972ffac7ab3fd8b00859a3ca104a94219a4a7a8c",
+    "page": 4,
+    "line_bbox": {
+      "x0": 203,
+      "y0": 608,
+      "x1": 479,
+      "y1": 643
+    },
+    "text": "ಬೆಂಗಳೂರು ನಗರ ಜಿಲ್ಲೆ,",
+    "crop": [
+      0,
+      0,
+      1,
+      1
+    ]
+  },
+  {
+    "source": "https://www.greentribunal.gov.in/sites/default/files/news_updates/OA%2037%20of%202023%20Report%20by%20R2.pdf",
+    "sha256": "7a73358f9090e7f8ed8359bd972ffac7ab3fd8b00859a3ca104a94219a4a7a8c",
+    "page": 4,
+    "line_bbox": {
+      "x0": 204,
+      "y0": 660,
+      "x1": 339,
+      "y1": 684
+    },
+    "text": "ಬೆಂಗಳೂರು.",
+    "crop": [
+      0,
+      0,
+      1,
+      1
+    ]
+  },
+  {
+    "source": "https://www.greentribunal.gov.in/sites/default/files/news_updates/OA%2037%20of%202023%20Report%20by%20R2.pdf",
+    "sha256": "7a73358f9090e7f8ed8359bd972ffac7ab3fd8b00859a3ca104a94219a4a7a8c",
+    "page": 4,
+    "line_bbox": {
+      "x0": 205,
+      "y0": 744,
+      "x1": 315,
+      "y1": 780
+    },
+    "text": "ಮಾನ್ಯರೇ,",
+    "crop": [
+      0,
+      0,
+      1,
+      1
+    ]
+  },
+  {
+    "source": "https://www.greentribunal.gov.in/sites/default/files/news_updates/OA%2037%20of%202023%20Report%20by%20R2.pdf",
+    "sha256": "7a73358f9090e7f8ed8359bd972ffac7ab3fd8b00859a3ca104a94219a4a7a8c",
+    "page": 4,
+    "line_bbox": {
+      "x0": 630,
+      "y0": 1018,
+      "x1": 788,
+      "y1": 1055
+    },
+    "text": "ವಿಚಾರದ ಬಗ್ಗೆ,",
+    "crop": [
+      0,
+      0,
+      1,
+      1
+    ]
+  },
+  {
+    "source": "https://www.greentribunal.gov.in/sites/default/files/news_updates/OA%2037%20of%202023%20Report%20filed%20by%20R2.pdf",
+    "sha256": "5b626fc5348e975318bb2741bb5141b98ac811f7856b701db22095c82ab400e9",
+    "page": 5,
+    "line_bbox": {
+      "x0": 819,
+      "y0": 82,
+      "x1": 996,
+      "y1": 130
+    },
+    "text": "ಕರ್ನಾಟಕ ಸರ್ಕಾರ",
+    "crop": [
+      0,
+      0.35,
+      1,
+      1
+    ]
+  },
+  {
+    "source": "https://www.greentribunal.gov.in/sites/default/files/news_updates/OA%2037%20of%202023%20Report%20filed%20by%20R2.pdf",
+    "sha256": "5b626fc5348e975318bb2741bb5141b98ac811f7856b701db22095c82ab400e9",
+    "page": 5,
+    "line_bbox": {
+      "x0": 823,
+      "y0": 140,
+      "x1": 993,
+      "y1": 164
+    },
+    "text": "ಕಂದಾಯ ಇಲಾಖೆ",
+    "crop": [
+      0,
+      0,
+      1,
+      1
+    ]
+  },
+  {
+    "source": "https://www.greentribunal.gov.in/sites/default/files/news_updates/OA%2037%20of%202023%20Report%20filed%20by%20R2.pdf",
+    "sha256": "5b626fc5348e975318bb2741bb5141b98ac811f7856b701db22095c82ab400e9",
+    "page": 5,
+    "line_bbox": {
+      "x0": 1309,
+      "y0": 237,
+      "x1": 1603,
+      "y1": 274
+    },
+    "text": "ದಿನಾಂಕ:05/02/2026.",
+    "crop": [
+      0,
+      0,
+      1,
+      1
+    ]
+  },
+  {
+    "source": "https://www.greentribunal.gov.in/sites/default/files/news_updates/OA%2037%20of%202023%20Report%20filed%20by%20R2.pdf",
+    "sha256": "5b626fc5348e975318bb2741bb5141b98ac811f7856b701db22095c82ab400e9",
+    "page": 5,
+    "line_bbox": {
+      "x0": 207,
+      "y0": 408,
+      "x1": 535,
+      "y1": 452
+    },
+    "text": "ಮಾನ್ಯ ಜಿಲ್ಲಾಧಿಕಾರಿಗಳು,",
+    "crop": [
+      0,
+      0,
+      1,
+      1
+    ]
+  },
+  {
+    "source": "https://www.greentribunal.gov.in/sites/default/files/news_updates/OA%2037%20of%202023%20Report%20filed%20by%20R2.pdf",
+    "sha256": "5b626fc5348e975318bb2741bb5141b98ac811f7856b701db22095c82ab400e9",
+    "page": 5,
+    "line_bbox": {
+      "x0": 205,
+      "y0": 468,
+      "x1": 515,
+      "y1": 512
+    },
+    "text": "ಬೆಂಗಳೂರು ನಗರ ಜಿಲ್ಲೆ,",
+    "crop": [
+      0,
+      0,
+      1,
+      1
+    ]
+  },
+  {
+    "source": "https://www.greentribunal.gov.in/sites/default/files/news_updates/OA%2037%20of%202023%20Report%20filed%20by%20R2.pdf",
+    "sha256": "5b626fc5348e975318bb2741bb5141b98ac811f7856b701db22095c82ab400e9",
+    "page": 5,
+    "line_bbox": {
+      "x0": 205,
+      "y0": 530,
+      "x1": 369,
+      "y1": 559
+    },
+    "text": "ಬೆಂಗಳೂರು.",
+    "crop": [
+      0,
+      0,
+      1,
+      1
+    ]
+  },
+  {
+    "source": "https://www.greentribunal.gov.in/sites/default/files/news_updates/OA%2053%20of%202023%20report%20filed%20by%20R4.pdf",
+    "sha256": "e4e74d2a1f282c50cba4b72254374e7aa7f622c70779e73c8fe374044164f74a",
+    "page": 7,
+    "line_bbox": {
+      "x0": 749,
+      "y0": 331,
+      "x1": 1034,
+      "y1": 362
+    },
+    "text": "ಕರ್ನಾಟಕ ಸರ್ಕಾರ",
+    "crop": [
+      0,
+      0,
+      1,
+      1
+    ]
+  },
+  {
+    "source": "https://www.greentribunal.gov.in/sites/default/files/news_updates/OA%2053%20of%202023%20report%20filed%20by%20R4.pdf",
+    "sha256": "e4e74d2a1f282c50cba4b72254374e7aa7f622c70779e73c8fe374044164f74a",
+    "page": 7,
+    "line_bbox": {
+      "x0": 672,
+      "y0": 369,
+      "x1": 1112,
+      "y1": 405
+    },
+    "text": "ತಹಶೀಲ್ದಾರ್ ಕಾರ್ಯಾಲಯ,",
+    "crop": [
+      0,
+      0,
+      1,
+      1
+    ]
+  },
+  {
+    "source": "https://www.greentribunal.gov.in/sites/default/files/news_updates/OA%2053%20of%202023%20report%20filed%20by%20R4.pdf",
+    "sha256": "e4e74d2a1f282c50cba4b72254374e7aa7f622c70779e73c8fe374044164f74a",
+    "page": 7,
+    "line_bbox": {
+      "x0": 267,
+      "y0": 632,
+      "x1": 565,
+      "y1": 666
+    },
+    "text": "ಬೆಂಗಳೂರು ನಗರ ಜಿಲ್ಲೆ,",
+    "crop": [
+      0,
+      0,
+      1,
+      1
+    ]
+  },
+  {
+    "source": "https://www.greentribunal.gov.in/sites/default/files/news_updates/OA%2053%20of%202023%20report%20filed%20by%20R4.pdf",
+    "sha256": "e4e74d2a1f282c50cba4b72254374e7aa7f622c70779e73c8fe374044164f74a",
+    "page": 7,
+    "line_bbox": {
+      "x0": 266,
+      "y0": 671,
+      "x1": 414,
+      "y1": 698
+    },
+    "text": "ಬೆಂಗಳೂರು",
+    "crop": [
+      0,
+      0,
+      1,
+      1
+    ]
+  },
+  {
+    "source": "https://www.greentribunal.gov.in/sites/default/files/news_updates/OA%2053%20of%202023%20report%20filed%20by%20R4.pdf",
+    "sha256": "e4e74d2a1f282c50cba4b72254374e7aa7f622c70779e73c8fe374044164f74a",
+    "page": 7,
+    "line_bbox": {
+      "x0": 266,
+      "y0": 737,
+      "x1": 404,
+      "y1": 785
+    },
+    "text": "ಮಾನ್ಯರೇ,",
+    "crop": [
+      0,
+      0,
+      1,
+      1
+    ]
+  },
+  {
+    "source": "https://www.greentribunal.gov.in/sites/default/files/news_updates/OA%2053%20of%202023%20report%20filed%20by%20R4.pdf",
+    "sha256": "e4e74d2a1f282c50cba4b72254374e7aa7f622c70779e73c8fe374044164f74a",
+    "page": 7,
+    "line_bbox": {
+      "x0": 541,
+      "y0": 928,
+      "x1": 1247,
+      "y1": 965
+    },
+    "text": "ಬಫರ್ ಜೋನಿನ ಗಡಿ ಭಾಗವನ್ನು ಗುರುತಿಸಿಕೊಡುವ ಬಗ್ಗೆ.",
+    "crop": [
+      0,
+      0,
+      1,
+      1
+    ]
+  },
+  {
+    "source": "https://www.greentribunal.gov.in/sites/default/files/news_updates/14522_0.pdf",
+    "sha256": "bed005094ce2afd02b2dd746238a41781133b3193665f3c98c18a69c39602937",
+    "page": 71,
+    "line_bbox": {
+      "x0": 555,
+      "y0": 682,
+      "x1": 1316,
+      "y1": 729
+    },
+    "text": "ಜಮೀನಿನ ಪಥಬದಲಾವಣೆ ಮಾಡಿಕೊಡಬೇಕೆಂದು ಕೋರಿರುವ ಬಗ್ಗೆ",
+    "crop": [
+      0,
+      0,
+      1,
+      1
+    ]
+  },
+  {
+    "source": "https://www.greentribunal.gov.in/sites/default/files/news_updates/14522_0.pdf",
+    "sha256": "bed005094ce2afd02b2dd746238a41781133b3193665f3c98c18a69c39602937",
+    "page": 71,
+    "line_bbox": {
+      "x0": 271,
+      "y0": 1166,
+      "x1": 379,
+      "y1": 1201
+    },
+    "text": "ಪ್ರಸ್ತಾವನೆ:",
+    "crop": [
+      0,
+      0,
+      1,
+      1
+    ]
+  },
+  {
+    "source": "https://www.greentribunal.gov.in/sites/default/files/news_updates/14522_0.pdf",
+    "sha256": "bed005094ce2afd02b2dd746238a41781133b3193665f3c98c18a69c39602937",
+    "page": 71,
+    "line_bbox": {
+      "x0": 265,
+      "y0": 2557,
+      "x1": 867,
+      "y1": 2584
+    },
+    "text": "ಪರಿಗಣಿಸಿ ಈ ಕೆಳಕಂಡಂತೆ ಆದೇಶ ಹೊರಡಿಸಲಾಗಿದೆ.",
+    "crop": [
+      0,
+      0,
+      1,
+      1
+    ]
+  },
+  {
+    "source": "https://www.greentribunal.gov.in/sites/default/files/news_updates/14522_0.pdf",
+    "sha256": "bed005094ce2afd02b2dd746238a41781133b3193665f3c98c18a69c39602937",
+    "page": 181,
+    "line_bbox": {
+      "x0": 387,
+      "y0": 378,
+      "x1": 1447,
+      "y1": 484
+    },
+    "text": "ಬೃಹತ್ ಬೆಂಗಳೂರು ಮಹಾನಗರ ಪಾಲಿಕೆ",
+    "crop": [
+      0.18,
+      0,
+      1,
+      0.67
+    ]
+  },
+  {
+    "source": "https://www.greentribunal.gov.in/sites/default/files/news_updates/14522_0.pdf",
+    "sha256": "bed005094ce2afd02b2dd746238a41781133b3193665f3c98c18a69c39602937",
+    "page": 181,
+    "line_bbox": {
+      "x0": 404,
+      "y0": 579,
+      "x1": 1364,
+      "y1": 694
+    },
+    "text": "ಪ್ರಾರಂಭಿಕ ಪ್ರಮಾಣ ಪತ್ರ",
+    "crop": [
+      0.33,
+      0.21,
+      0.93,
+      0.78
+    ]
+  },
+  {
+    "source": "https://www.greentribunal.gov.in/sites/default/files/news_updates/14522_0.pdf",
+    "sha256": "bed005094ce2afd02b2dd746238a41781133b3193665f3c98c18a69c39602937",
+    "page": 181,
+    "line_bbox": {
+      "x0": 631,
+      "y0": 1009,
+      "x1": 834,
+      "y1": 1050
+    },
+    "text": "2. ನಿಮ್ಮ ಅರ್ಜಿ.",
+    "crop": [
+      0,
+      0,
+      1,
+      1
+    ]
+  },
+  {
+    "source": "https://www.greentribunal.gov.in/sites/default/files/news_updates/14522_0.pdf",
+    "sha256": "bed005094ce2afd02b2dd746238a41781133b3193665f3c98c18a69c39602937",
+    "page": 181,
+    "line_bbox": {
+      "x0": 342,
+      "y0": 2025,
+      "x1": 532,
+      "y1": 2077
+    },
+    "text": "ಹೊಂದಿರುತ್ತದೆ.",
+    "crop": [
+      0,
+      0,
+      1,
+      1
+    ]
+  }
+]

@@ -190,12 +190,16 @@ class ReviewHandler(BaseHTTPRequestHandler):
                             self.respond(200, data, "application/pdf")
                             return
                 raise RegisterError("Public order unavailable or changed.", status=404)
-            export = re.fullmatch(r"/api/eoffice/([1-9][0-9]{0,17})(?:/(efile|draft|legal-record))?", self.path)
+            export = re.fullmatch(r"/api/eoffice/([1-9][0-9]{0,17})(?:/(efile|draft|legal-record|preview))?", self.path)
             if export:
                 account = self.require_account(reviewer=True)
-                if not account and export.group(2) != "efile":
+                if not account and export.group(2) not in {"efile", "preview"}:
                     raise RegisterError("Pilot sign-in required.", status=403)
                 record = self.server.register.get(int(export.group(1)))
+                if export.group(2) == "preview":
+                    from integrations import nic_preview
+                    self.json(200, nic_preview(record))
+                    return
                 if export.group(2):
                     from integrations import handoff
                     kind = export.group(2)

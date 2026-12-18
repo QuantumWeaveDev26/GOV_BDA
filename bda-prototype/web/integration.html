@@ -30,6 +30,14 @@
 </ol>
 </figure>
 <h2>Payload mapping</h2>
+<div class="table-scroll panel"><table>
+<thead><tr><th scope="col">BDA source</th><th scope="col">Proposed NIC field</th></tr></thead>
+<tbody><tr><td>NIC-assigned file number</td><td>FileNo</td></tr>
+<tr><td>Case reference</td><td>Subject</td></tr>
+<tr><td>Approved wording</td><td>OperativeDirection</td></tr>
+<tr><td>Verified date</td><td>DueDate</td></tr>
+<tr><td>Assigned officer</td><td>WingOfficer</td></tr></tbody></table></div>
+<p>Open an approved register direction and choose Push to e-Office (Preview). The download includes active case links alongside the proposed payload.</p>
 <p>Case No. → case_reference · Operative Direction → direction · Due Date → due_date · Action-Taken Note → action_taken_note</p>
 <p>Missing dates and actions are null. The bridge records HTTP acceptance only. NIC field mapping, agency credentials and incoming webhook processing remain pending.</p>
 <a href="/efile.schema.json">View staging JSON Schema</a> · <a href="/register">Case register</a>

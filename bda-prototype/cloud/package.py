@@ -14,7 +14,7 @@ def build():
     paths = [ROOT / f for f in ("server.py", "pilot_access.py", "ai_extraction.py", "extraction.py",
         "intake_triage.py", "deadline_calculation.py", "deadline_alerts.py", "case_comparison.py",
         "case_report.py", "integrations.py", "oversight.py", "priority_review.py", "pilot_metrics.py",
-        "register.py", "staging_intake.py", "staging_delivery.py", "executive_brief.py", "source_view.py",
+        "register.py", "batch_orders.py", "notification_delivery.py", "staging_intake.py", "staging_delivery.py", "executive_brief.py", "source_view.py",
         "local_ocr.cjs", "kannada_model.py", "kannada_ranker.json", "package.json", "package-lock.json",
         "requirements.txt", "verified-versions.txt", "fixtures/sample-order.pdf")]
     target = OUT / "BDA-Mumbai.zip"
@@ -23,6 +23,7 @@ def build():
             paths.extend(sorted(f for f in (ROOT / folder).rglob("*") if f.is_file()))
         for p in paths:
             archive.write(p, p.relative_to(ROOT))
+        archive.write(ROOT / "EOFFICE-MAPPING.md", "EOFFICE-MAPPING.md")
         for wheel in wheels:
             archive.write(wheel, "wheels/" + wheel.name)
         for name in ("start.ps1", "mumbai.yml", "README.md"):

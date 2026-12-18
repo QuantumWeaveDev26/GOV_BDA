@@ -300,3 +300,5 @@ html[lang=kn] .month strong {font-size:11px;overflow-wrap:anywhere}
   .month span:not(:empty) {margin-left:0;padding:1px 3px}
   html[lang=kn] .month strong {font-size:10px}
 }
+
+#nic-dialog pre {white-space:pre-wrap; overflow-wrap:anywhere; max-height:55vh; overflow:auto; background:#f0f5f3; padding:16px}

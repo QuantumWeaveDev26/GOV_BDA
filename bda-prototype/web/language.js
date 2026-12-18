@@ -261,6 +261,10 @@ Reset filters|ಆಯ್ಕೆ ತೆರವುಗೊಳಿಸಿ
 No matching orders|ಹೊಂದುವ ಆದೇಶಗಳಿಲ್ಲ
 Review a court order|ಆದೇಶ ಪರಿಶೀಲಿಸಿ
 View public judgments|ಸಾರ್ವಜನಿಕ ತೀರ್ಪುಗಳನ್ನು ನೋಡಿ
+Push to e-Office (Preview)|ಇ-ಕಚೇರಿಗೆ ಕಳುಹಿಸಿ (ಪೂರ್ವವೀಕ್ಷಣೆ)
+e-Office payload preview|ಇ-ಕಚೇರಿ ದತ್ತಾಂಶದ ಪೂರ್ವವೀಕ್ಷಣೆ
+Proposed NIC field mapping. Downloading does not file a document.|ಪ್ರಸ್ತಾವಿತ NIC ಕ್ಷೇತ್ರ ವಿನ್ಯಾಸ. ಡೌನ್‌ಲೋಡ್ ಮಾಡಿದರೆ ದಾಖಲೆ ಸಲ್ಲಿಕೆಯಾಗುವುದಿಲ್ಲ.
+Download JSON|JSON ಪಡೆಯಿರಿ
 View staging JSON Schema|ಪರೀಕ್ಷಾ JSON ಸ್ಕೀಮಾ ನೋಡಿ
 `.trim().split('\n');
   for (const item of entries) kannadaLabels.set(...item.split('|'));

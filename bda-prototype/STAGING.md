@@ -103,3 +103,17 @@ See [developer evaluation](STUDY.md) for the public Kannada corpus, accuracy mea
 On a connected demo workstation run python public_orders.py --sync 2026 --limit 10 for one refresh. Add --watch to repeat hourly until stopped. Use one writer at a time. The source is the public S3 archive mirror. Only missing Bengaluru disposed WP/WA previews are added. Existing CNRs and cases are skipped. Start a new year explicitly when needed. Review the output for failures or stale upstream metadata and refresh the dashboard after a pass. Captcha-protected direct searches still require portal interaction. Keep the isolated pilot offline and import authorised exports there.
 
 The English and Kannada switch stores only a language preference in the browser. Legal source text, entered notes, case identifiers and evidence remain in their original language. Some diagnostic and specialised text remains in English.
+
+## Deadline delivery rehearsal
+
+Run notification_delivery.py against the staging register and an approved private contacts JSON. The top-level keys are officer usernames or legal-cell. Each maps to email, sms and/or whatsapp contact values. Keep this file and the database outside Git. Use E.164 numbers, including +91, and test recipients who opted in.
+
+The worker previews destination counts by default. With --deliver, email uses Resend and SMS or WhatsApp uses Twilio. Configure BDA_RESEND_FROM and BDA_RESEND_KEY for email. Configure BDA_TWILIO_ACCOUNT_SID, BDA_TWILIO_AUTH_TOKEN and BDA_TWILIO_SMS_FROM or BDA_TWILIO_WHATSAPP_FROM for messaging. Use a verified email sender and a sender or sandbox approved for the receiving country. Test WhatsApp recipients must join the sandbox and meet its current messaging rules. These external providers require approved network and data arrangements before use with institutional records.
+
+Schedule a single worker on the authorised network once credentials are available. SQLite claims each current alert using the case, date, tier, notice type, recipient and channel. It suppresses repeated sends, checks the latest alert before claiming, and cancels queued events whose dates or tiers became stale. A sent message cannot be recalled. Provider acceptance and the returned message ID are recorded in notification_logs. Use the provider delivery console for delivery confirmation. A rejected, ambiguous or interrupted send requires reconciliation before any retry. Do not run both outbound bridges against the same test.
+
+## Public batch intake
+
+Run python batch_orders.py --folder PATH --destination data/batch-intake, or use --urls PATH with one allowlisted public court PDF URL per line. Select --ocr when the intake includes image-only PDFs. The folder command stages extracted JSON and keeps the source PDF by SHA-256. It links different PDF hashes under one case number as possible revised orders, which can also be connected, supplementary or duplicate-format orders. Legal Cell decides which operative direction prevails. The batch does not create approved register directions or send reminders.
+
+The approved register preview exposes the proposed NIC payload and related case links. See EOFFICE-MAPPING.md. The archive mirror, authorised direct URL intake and manual certified-copy upload remain available. The pilot starts with public or anonymised material. Departmental credentials and approved NIC mappings are obtained through the pilot process.
