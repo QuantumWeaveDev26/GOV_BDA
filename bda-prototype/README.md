@@ -108,6 +108,14 @@ python -m pip install -r requirements-test.txt
 python -B -m unittest discover -s tests -v
 ```
 
+Browser smoke tests (`tests/test_browser.py`) load every page in headless Chromium, in English and Kannada, and fail on any JavaScript error or missing file. They also run the sample order and check the phone layout. They are skipped unless Playwright is installed:
+
+```powershell
+python -m pip install -r requirements-browser.txt
+python -m playwright install chromium
+python -B -m unittest tests.test_browser -v
+```
+
 To recreate the synthetic PDF fixture after changing its test input, run `python -B tests/test_extraction.py --write-sample`.
 
 ## What is verified

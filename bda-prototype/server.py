@@ -65,6 +65,10 @@ STATIC = {
     "/identity.js": ("web/identity.js", "text/javascript; charset=utf-8"),
     "/signin.js": ("web/signin.js", "text/javascript; charset=utf-8"),
     "/sample.pdf": ("fixtures/sample-order.pdf", "application/pdf"),
+    "/favicon.svg": ("web/favicon.svg", "image/svg+xml"),
+    "/favicon.ico": ("web/favicon.svg", "image/svg+xml"),
+    "/fonts/NotoSansKannada-Regular.woff2": ("web/fonts/NotoSansKannada-Regular.woff2", "font/woff2"),
+    "/fonts/NotoSansKannada-Bold.woff2": ("web/fonts/NotoSansKannada-Bold.woff2", "font/woff2"),
 }
 
 

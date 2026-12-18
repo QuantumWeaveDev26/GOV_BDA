@@ -28,7 +28,7 @@ window.bdaIdentity.then(async identity => {
   if (!rows.length && !location.hash) location.hash = 'verified';
   switchView();
   if (!rows.length) {
-    get('public-info').textContent = 'Build the local archive with python public_orders.py to load judgments.';
+    get('public-info').textContent = 'No public judgments loaded yet. Run python public_orders.py to build the local archive.';
     for (const item of panel.children) if (item.id !== 'public-info') item.hidden = true;
     return;
   }

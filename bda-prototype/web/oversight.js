@@ -69,7 +69,17 @@ function render(data, refresh = false) {
     row.append(bar, element('strong', count));
     chart.append(row);
   }
-  byId('empty').hidden = data.totals.total > 0;
+  const empty = byId('empty');
+  empty.hidden = data.totals.total > 0;
+  const filtered = Object.values(data.selected ?? {}).some(value => value);
+  empty.replaceChildren(filtered ? 'No directions match this view.' :
+    'No directions registered yet. Review an order and register a verified direction to see it here.');
+  if (!filtered) {
+    const start = element('a', 'Review a court order');
+    start.href = '/';
+    start.className = 'empty-action';
+    empty.append(document.createElement('br'), start);
+  }
   byId('breakdowns').replaceChildren(...(data.totals.total ? [
     breakdown('By wing', 'Wing', data.by_wing),
     breakdown('By contempt risk', 'Risk level', data.by_risk ?? [], data.filters.risk_level),

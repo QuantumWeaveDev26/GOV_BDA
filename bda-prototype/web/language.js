@@ -267,6 +267,41 @@ e-Office payload preview|ಇ-ಕಚೇರಿ ದತ್ತಾಂಶದ ಪೂರ�
 Proposed NIC field mapping. Downloading does not file a document.|ಪ್ರಸ್ತಾವಿತ NIC ಕ್ಷೇತ್ರ ವಿನ್ಯಾಸ. ಡೌನ್‌ಲೋಡ್ ಮಾಡಿದರೆ ದಾಖಲೆ ಸಲ್ಲಿಕೆಯಾಗುವುದಿಲ್ಲ.
 Download JSON|JSON ಪಡೆಯಿರಿ
 View staging JSON Schema|ಪರೀಕ್ಷಾ JSON ಸ್ಕೀಮಾ ನೋಡಿ
+Upload a High Court order in English or Kannada to extract operative directions, property references, and compliance deadlines for Legal Cell verification.|ಕಾನೂನು ಕೋಶದ ಪರಿಶೀಲನೆಗಾಗಿ ನಿರ್ದೇಶನಗಳು, ಆಸ್ತಿ ಉಲ್ಲೇಖಗಳು ಮತ್ತು ಪಾಲನೆಯ ಗಡುವುಗಳನ್ನು ಗುರುತಿಸಲು ಇಂಗ್ಲಿಷ್ ಅಥವಾ ಕನ್ನಡದ ಉಚ್ಚ ನ್ಯಾಯಾಲಯ ಆದೇಶವನ್ನು ಅಪ್‌ಲೋಡ್ ಮಾಡಿ.
+Tracked BDA directions|ನಿಗಾದಲ್ಲಿರುವ ಬಿಡಿಎ ನಿರ್ದೇಶನಗಳು
+Overdue · Contempt risk|ಗಡುವು ಮೀರಿದೆ · ನಿಂದನೆಯ ಅಪಾಯ
+Immediate Legal Cell review|ಕಾನೂನು ಕೋಶದ ತಕ್ಷಣದ ಪರಿಶೀಲನೆ
+Active escalation alerts|ಸಕ್ರಿಯ ಉನ್ನತ ಮಟ್ಟದ ಎಚ್ಚರಿಕೆಗಳು
+Officer & Legal Cell notices|ಅಧಿಕಾರಿ ಮತ್ತು ಕಾನೂನು ಕೋಶದ ಸೂಚನೆಗಳು
+2025 HC archive indexed|2025ರ ಉಚ್ಚ ನ್ಯಾಯಾಲಯ ಸಂಗ್ರಹ
+Disposed BDA judgments|ಇತ್ಯರ್ಥಗೊಂಡ ಬಿಡಿಎ ತೀರ್ಪುಗಳು
+Try sample order|ಮಾದರಿ ಆದೇಶ ಪ್ರಯತ್ನಿಸಿ
+Authenticator-app sign-in|ದೃಢೀಕರಣ ಆ್ಯಪ್ ಮೂಲಕ ಪ್ರವೇಶ
+6-digit codes that can't be reused, with sessions that expire after 4 hours|ಮರುಬಳಕೆ ಮಾಡಲಾಗದ 6 ಅಂಕಿಯ ಕೋಡ್‌ಗಳು; ಅವಧಿ 4 ಗಂಟೆಗಳ ನಂತರ ಮುಕ್ತಾಯಗೊಳ್ಳುತ್ತದೆ
+Role-based access|ಪಾತ್ರ ಆಧಾರಿತ ಪ್ರವೇಶ
+Separate views for the Legal Cell, wing officers, panel advocates and the Commissioner|ಕಾನೂನು ಕೋಶ, ವಿಭಾಗದ ಅಧಿಕಾರಿಗಳು, ಪ್ಯಾನೆಲ್ ವಕೀಲರು ಮತ್ತು ಆಯುಕ್ತರಿಗೆ ಪ್ರತ್ಯೇಕ ನೋಟಗಳು
+Tamper-evident history|ಬದಲಾವಣೆ ಪತ್ತೆಹಚ್ಚಬಹುದಾದ ಇತಿಹಾಸ
+Every action is logged with the account and time; review records are hash-chained to the source order|ಪ್ರತಿ ಕ್ರಮವನ್ನು ಖಾತೆ ಮತ್ತು ಸಮಯದೊಂದಿಗೆ ದಾಖಲಿಸಲಾಗುತ್ತದೆ; ಪರಿಶೀಲನಾ ದಾಖಲೆಗಳು ಮೂಲ ಆದೇಶಕ್ಕೆ ಹ್ಯಾಶ್ ಸರಪಳಿಯಿಂದ ಜೋಡಿಸಲ್ಪಟ್ಟಿವೆ
+Pilot system · Authorized BDA personnel only|ಪ್ರಾಯೋಗಿಕ ವ್ಯವಸ್ಥೆ · ಅಧಿಕೃತ ಬಿಡಿಎ ಸಿಬ್ಬಂದಿಗೆ ಮಾತ್ರ
+Awaiting Legal Cell review|ಕಾನೂನು ಕೋಶದ ಪರಿಶೀಲನೆಗೆ ಕಾಯುತ್ತಿದೆ
+Pending human verification|ಮಾನವ ಪರಿಶೀಲನೆ ಬಾಕಿ
+Search cases, directions, layouts or officers|ಪ್ರಕರಣ, ನಿರ್ದೇಶನ, ಬಡಾವಣೆ ಅಥವಾ ಅಧಿಕಾರಿ ಹುಡುಕಿ
+Memo number, revised order or completion record|ಜ್ಞಾಪನ ಸಂಖ್ಯೆ, ಪರಿಷ್ಕೃತ ಆದೇಶ ಅಥವಾ ಪೂರ್ಣಗೊಂಡ ದಾಖಲೆ
+Due within 7 days|7 ದಿನಗಳಲ್ಲಿ ಗಡುವು
+Scheduled|ನಿಗದಿತ
+Unclassified|ವರ್ಗೀಕರಿಸಿಲ್ಲ
+Representation or application|ಮನವಿ ಅಥವಾ ಅರ್ಜಿ
+Action-taken or status report|ಕ್ರಮ ಕೈಗೊಂಡ ವರದಿ ಅಥವಾ ಸ್ಥಿತಿ ವರದಿ
+Produce or file documents|ದಾಖಲೆಗಳನ್ನು ಹಾಜರುಪಡಿಸಿ ಅಥವಾ ಸಲ್ಲಿಸಿ
+Land or property action|ಭೂಮಿ ಅಥವಾ ಆಸ್ತಿ ಸಂಬಂಧಿತ ಕ್ರಮ
+Payment or financial action|ಪಾವತಿ ಅಥವಾ ಹಣಕಾಸು ಕ್ರಮ
+0–30 days|0–30 ದಿನಗಳು
+31–90 days|31–90 ದಿನಗಳು
+91+ days|91+ ದಿನಗಳು
+Filing date unconfirmed|ದಾಖಲಾತಿ ದಿನಾಂಕ ದೃಢಪಟ್ಟಿಲ್ಲ
+No public judgments loaded yet. Run python public_orders.py to build the local archive.|ಸಾರ್ವಜನಿಕ ತೀರ್ಪುಗಳು ಇನ್ನೂ ಲೋಡ್ ಆಗಿಲ್ಲ. ಸ್ಥಳೀಯ ಸಂಗ್ರಹ ರಚಿಸಲು python public_orders.py ಚಲಾಯಿಸಿ.
+No directions registered yet. Review an order and register a verified direction to see it here.|ಯಾವುದೇ ನಿರ್ದೇಶನ ಇನ್ನೂ ನೋಂದಣಿಯಾಗಿಲ್ಲ. ಇಲ್ಲಿ ನೋಡಲು ಆದೇಶ ಪರಿಶೀಲಿಸಿ, ಪರಿಶೀಲಿತ ನಿರ್ದೇಶನವನ್ನು ನೋಂದಾಯಿಸಿ.
+Unable to load the sample order.|ಮಾದರಿ ಆದೇಶವನ್ನು ಲೋಡ್ ಮಾಡಲಾಗಲಿಲ್ಲ.
 `.trim().split('\n');
   for (const item of entries) kannadaLabels.set(...item.split('|'));
 
@@ -278,7 +313,7 @@ View staging JSON Schema|ಪರೀಕ್ಷಾ JSON ಸ್ಕೀಮಾ ನೋಡ
   let language = 'en';
   try { if (localStorage.getItem('bda-language') === 'kn') language = 'kn'; } catch {}
   const originals = new WeakMap();
-  const dynamic = '#scope,#detail-title,#flags,#summary,#routing-summary,#routing-evidence,.queue-label,#queue .queue-empty,.agenda p,#deadlines li,#deadlines span,#risk-chart label,.mode,.user-label,button,summary,option,dt,dialog strong,dialog h2,#matches,#list-empty,#empty,#public-info,#layout-counts h2,#layout-counts p,#layout-counts span,#public-list article>span,#public-list article>strong,#public-list a,#public-list small,.order-empty h3,#ocr-pages strong,#pdf-status,#status,#view-switch a';
+  const dynamic = '#scope,#detail-title,#flags,#summary,#routing-summary,#routing-evidence,.queue-label,#queue .queue-empty,.agenda p,#deadlines li,#deadlines span,#risk-chart label,.mode,.user-label,button,summary,option,dt,dialog strong,dialog h2,#matches,#list-empty,#empty,#empty a,.telemetry-label,.telemetry-sub,#public-info,#layout-counts h2,#layout-counts p,#layout-counts span,#public-list article>span,#public-list article>strong,#public-list a,#public-list small,.order-empty h3,#ocr-pages strong,#pdf-status,#status,#view-switch a';
   function translate(value) {
     if (kannadaLabels.has(value)) return kannadaLabels.get(value);
     if (value.includes(' · ') && /^(Party mentioned: |Verify the responsible party|Wing cue: |Type cue: |Suggested routing: )/.test(value)) {
@@ -287,6 +322,7 @@ View staging JSON Schema|ಪರೀಕ್ಷಾ JSON ಸ್ಕೀಮಾ ನೋಡ
     const rules = [
       [/^Page (\d+) · cited$/, 'ಪುಟ $1 · ಉಲ್ಲೇಖಿತ'],
       [/^Page (\d+)$/, 'ಪುಟ $1'],
+      [/^(\d+) active BDA wings?$/, '$1 ಸಕ್ರಿಯ ಬಿಡಿಎ ವಿಭಾಗಗಳು'],
       [/^BDA compliance register · Updated (\S+) at (.+) IST$/, 'ಬಿಡಿಎ ಅನುಪಾಲನಾ ರಿಜಿಸ್ಟರ್ · ನವೀಕರಣ $1, $2 IST'],
       [/^Candidate (D\d+)$/, 'ನಿರ್ದೇಶನ $1'],
       [/^(\d+) pages? · (\d+) candidates · (\d+) reviewed$/, '$1 ಪುಟ · $2 ನಿರ್ದೇಶನಗಳು · $3 ಪರಿಶೀಲಿಸಲಾಗಿದೆ'],
