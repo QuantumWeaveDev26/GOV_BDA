@@ -139,9 +139,26 @@ class OrderError(ValueError):
     """A user-facing PDF validation or processing problem."""
 
 
+KANNADA_OCR_FIXES = (
+    (re.compile(r"ಬೆ[0೦]ಗಳೂರು"), "ಬೆಂಗಳೂರು"),
+    (re.compile(r"ಅಭಿವೃದ್ದಿ"), "ಅಭಿವೃದ್ಧಿ"),
+    (re.compile(r"ಸ್ಟೀಕರಿಸಿದ"), "ಸ್ವೀಕರಿಸಿದ"),
+    (re.compile(r"ನಿರ್ದೆಶಿಸಲಾಗಿದೆ"), "ನಿರ್ದೇಶಿಸಲಾಗಿದೆ"),
+    (re.compile(r"ದಿನದಿ೦ದ"), "ದಿನದಿಂದ"),
+)
+
+
+def normalize_kannada_ocr(text):
+    """Normalize known Tesseract Kannada OCR glyph confusions while preserving legal wording."""
+    cleaned = text.replace("\u200c", "").replace("\u200d", "")
+    for pattern, replacement in KANNADA_OCR_FIXES:
+        cleaned = pattern.sub(replacement, cleaned)
+    return cleaned
+
+
 def clean_page(text):
     """Remove known page furniture and retain readable paragraph boundaries."""
-    rows = text.replace("\u00ad", "").replace("\u200b", "").splitlines()
+    rows = normalize_kannada_ocr(text.replace("\u00ad", "").replace("\u200b", "")).splitlines()
     page = "\n".join(row.strip() for row in rows if not FURNITURE.fullmatch(row.strip())).strip()
     if SCR_HEADER.match(page):
         page = SCR_HEADER.sub("", page)

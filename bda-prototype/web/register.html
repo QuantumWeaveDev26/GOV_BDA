@@ -35,8 +35,13 @@
     <p id="status" class="status" role="status"></p>
     <section class="panel register-queue" aria-labelledby="queue-title">
       <div class="queue-heading">
-        <h2 id="queue-title">Directions</h2>
-        <input id="case-search" type="search" placeholder="Search cases, directions or officers" aria-label="Search cases, directions or officers">
+        <h2 id="queue-title">Directions <small id="queue-count" class="muted"></small></h2>
+        <input id="case-search" type="search" placeholder="Search cases, directions, layouts or officers" aria-label="Search cases, directions, layouts or officers">
+        <label for="wing-filter">Wing
+          <select id="wing-filter">
+            <option value="">All wings</option>
+          </select>
+        </label>
         <label for="filter">Show
           <select id="filter">
             <option value="all">All directions</option>
@@ -46,6 +51,7 @@
             <option value="closed">Closed</option>
           </select>
         </label>
+        <a id="export-csv" class="source-link" href="/api/register/export.csv" download="KAVACH-BDA-register.csv">Export CSV</a>
       </div>
       <div class="table-scroll" id="table-container" hidden>
         <table>

@@ -182,11 +182,22 @@ def ingest_order_into_register(register, entry, pdf_bytes, *, max_per_order=1, r
     }
 
 
-def batch_ingest(db_path, *, year="2025", target_orders=45, max_per_order=1, cache_dir=PUBLIC_ROOT):
-    """Fetch disposed BDA orders from the Bengaluru HC archive and populate the staging register."""
+def batch_ingest(db_path, *, year="2025", target_orders=45, max_per_order=1, cache_dir=PUBLIC_ROOT, from_cache=False):
+    """Fetch disposed BDA orders from the Bengaluru HC archive (or local cache) and populate the staging register."""
     register = Register(db_path)
     cache_dir.mkdir(parents=True, exist_ok=True)
-    entries = list(bda_orders(str(year)).values())
+    source_mode = "archive"
+    if from_cache:
+        entries = json.loads(PUBLIC_INDEX.read_text(encoding="utf8")) if PUBLIC_INDEX.is_file() else []
+        source_mode = "cache"
+    else:
+        try:
+            entries = list(bda_orders(str(year)).values())
+        except (OSError, ValueError):
+            if not PUBLIC_INDEX.is_file():
+                raise
+            entries = json.loads(PUBLIC_INDEX.read_text(encoding="utf8"))
+            source_mode = "cache_fallback"
 
     # Prioritize showcase Writ Petitions first, then all other disposed WP/WA orders.
     def _entry_priority(item):
@@ -213,12 +224,18 @@ def batch_ingest(db_path, *, year="2025", target_orders=45, max_per_order=1, cac
             break
         cnr = entry["cnr"]
         pdf_path = cache_dir / f"{cnr}.pdf"
-        try:
-            if pdf_path.is_file():
-                data = pdf_path.read_bytes()
-            else:
+        if pdf_path.is_file():
+            data = pdf_path.read_bytes()
+        elif source_mode != "archive":
+            continue
+        else:
+            try:
                 data = download_pdf(f"https://{ARCHIVE}/{entry['key']}")
                 pdf_path.write_bytes(data)
+            except (OSError, ValueError, OrderError) as exc:
+                failures.append({"case": entry.get("case_number"), "cnr": cnr, "error": str(exc)})
+                continue
+        try:
             if cnr not in public_by_cnr:
                 row = summarize(entry, data)
                 if row:
@@ -245,6 +262,7 @@ def batch_ingest(db_path, *, year="2025", target_orders=45, max_per_order=1, cac
 
     return {
         "db": str(db_path),
+        "source_mode": source_mode,
         "year": str(year),
         "archive_matches": len(entries),
         "orders_ingested": len(ingested_cases),
@@ -266,8 +284,9 @@ def main():
     parser.add_argument("--year", default="2025", help="Bengaluru High Court archive judgment year.")
     parser.add_argument("--limit", type=int, default=45, help="Number of real disposed BDA orders to ingest (default: 45).")
     parser.add_argument("--max-per-order", type=int, default=1, help="Maximum directions registered per order (default: 1).")
+    parser.add_argument("--from-cache", action="store_true", help="Ingest directly from locally cached data/public PDFs without network.")
     args = parser.parse_args()
-    summary = batch_ingest(args.db, year=args.year, target_orders=args.limit, max_per_order=args.max_per_order)
+    summary = batch_ingest(args.db, year=args.year, target_orders=args.limit, max_per_order=args.max_per_order, from_cache=args.from_cache)
     print(json.dumps(summary, indent=2, ensure_ascii=False))
 
 

@@ -12,6 +12,7 @@ from unittest.mock import MagicMock, patch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
+from extraction import normalize_kannada_ocr
 from ingest_bda_archive import ingest_order_into_register
 from notification_delivery import deliver_with_fallback, notify_assignment, send_smtp_email
 from pilot_access import PilotAccounts, PilotSessions, protect_mfa_secret, unprotect_mfa_secret
@@ -186,6 +187,56 @@ class HardeningTests(unittest.TestCase):
                 res_live = notify_assignment(reg, contacts, record, actor="Legal Cell", public_origin="https://kavach.bda.gov.in")
                 self.assertEqual("live", res_live["mode"])
                 self.assertEqual("accepted", res_live["delivered"][0]["status"])
+
+    def test_kannada_ocr_normalization_repairs_known_glyph_noise(self):
+        noisy = "ಬೆ0ಗಳೂರು ಅಭಿವೃದ್ದಿ ಪ್ರಾಧಿಕಾರಕ್ಕೆ ಆದೇಶದ ಪ್ರತಿ ಸ್ಟೀಕರಿಸಿದ ದಿನದಿ೦ದ 4 ವಾರಗಳ ಒಳಗೆ ಕ್ರಮ ಕೈಗೊಳ್ಳಲು ನಿರ್ದೆಶಿಸಲಾಗಿದೆ\u200c."
+        fixed = normalize_kannada_ocr(noisy)
+        self.assertIn("ಬೆಂಗಳೂರು ಅಭಿವೃದ್ಧಿ ಪ್ರಾಧಿಕಾರ", fixed)
+        self.assertIn("ಸ್ವೀಕರಿಸಿದ ದಿನದಿಂದ", fixed)
+        self.assertIn("ನಿರ್ದೇಶಿಸಲಾಗಿದೆ", fixed)
+        self.assertNotIn("\u200c", fixed)
+
+    def test_register_csv_export_utf8_bom_formula_safety_and_wing_filter(self):
+        with tempfile.TemporaryDirectory() as directory:
+            reg = Register(Path(directory) / "csv.sqlite3")
+            pdf_bytes = (ROOT / "fixtures" / "sample-order.pdf").read_bytes()
+            entry = {
+                "case_number": "WP/35302/2025",
+                "cnr": "KAHC010999992025",
+                "disposal_date": "2025-11-15",
+                "key": "data/pdf/year=2025/court=29_3/bench=karnataka_bng_old/KAHC010999992025_1_2025-11-15.pdf",
+                "disposal_nature": "DISPOSED",
+            }
+            ingest_order_into_register(reg, entry, pdf_bytes, max_per_order=1)
+            wing = reg.list()[0]["wing"]
+            server = ReviewServer(("127.0.0.1", 0), reg)
+            thread = threading.Thread(target=server.serve_forever, daemon=True)
+            thread.start()
+            try:
+                conn = http.client.HTTPConnection("127.0.0.1", server.server_port, timeout=5)
+                conn.request("GET", "/api/register/export.csv")
+                resp = conn.getresponse()
+                raw = resp.read()
+                self.assertEqual(200, resp.status)
+                self.assertTrue(raw.startswith(b"\xef\xbb\xbf"))
+                text = raw.decode("utf-8-sig")
+                self.assertIn("Case Reference", text)
+                self.assertIn("WP/35302/2025", text)
+
+                # Wing filter returns matching rows only.
+                from urllib.parse import urlencode
+                conn.request("GET", "/api/register/export.csv?" + urlencode({"wing": wing}))
+                resp_w = conn.getresponse()
+                self.assertIn("WP/35302/2025", resp_w.read().decode("utf-8-sig"))
+
+                conn.request("GET", "/api/register/export.csv?wing=NonexistentWing")
+                resp_empty = conn.getresponse()
+                self.assertNotIn("WP/35302/2025", resp_empty.read().decode("utf-8-sig"))
+                conn.close()
+            finally:
+                server.shutdown()
+                thread.join(timeout=5)
+                server.server_close()
 
 
 if __name__ == "__main__":

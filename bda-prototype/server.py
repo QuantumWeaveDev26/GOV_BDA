@@ -1,7 +1,9 @@
 """Loopback-only review prototype. Uploaded PDFs are processed in memory."""
 
 import argparse
+import csv
 import hashlib
+import io
 import json
 import logging
 import os
@@ -313,6 +315,9 @@ class ReviewHandler(BaseHTTPRequestHandler):
             if self.path == "/api/session":
                 self._handle_session_info()
                 return
+            if path == "/api/register/export.csv":
+                self._handle_register_csv(query)
+                return
             if self.path == REGISTER_PATH:
                 account = self.require_account(case_access=True)
                 self.json(200, {"directions": self.server.register.list(
@@ -347,6 +352,46 @@ class ReviewHandler(BaseHTTPRequestHandler):
             return
         filename, content_type = resource
         self.respond(200, (ROOT / filename).read_bytes(), content_type)
+
+    def _handle_register_csv(self, query):
+        account = self.require_account(case_access=True)
+        try:
+            params = parse_qs(query, keep_blank_values=False, max_num_fields=5)
+        except ValueError as exc:
+            raise RegisterError("Invalid export filter parameters.", status=400) from exc
+        wing_filter = params.get("wing", [None])[0]
+        rows = self.server.register.list(
+            **self.record_scope(account),
+            wing=wing_filter,
+            include_legal_review=account is None or account["role"] == "reviewer",
+        )
+        def _safe_cell(value):
+            text = "" if value is None else str(value)
+            return ("'" + text) if text[:1] in ("=", "+", "-", "@") else text
+
+        buf = io.StringIO()
+        buf.write("\ufeff")  # UTF-8 BOM for clean Kannada rendering in Microsoft Excel
+        writer = csv.writer(buf)
+        writer.writerow([
+            "ID", "Case Reference", "Wing", "Assigned Officer", "Direction Type",
+            "Layout Name", "Due Date (IST)", "Due State", "Status", "Linked Contempt",
+            "Direction Excerpt", "Updated At (UTC)",
+        ])
+        for row in rows:
+            writer.writerow([
+                row["id"], _safe_cell(row["case_reference"]), _safe_cell(row["wing"]),
+                _safe_cell(row.get("officer") or ""), _safe_cell(DIRECTION_TYPES.get(row["direction_type"], row["direction_type"])),
+                _safe_cell(row.get("layout_name") or ""), _safe_cell(row.get("due_date") or "Unconfirmed"),
+                _safe_cell(row["due_state"]), _safe_cell(row["status"]),
+                "Yes" if row.get("linked_contempt") else "No",
+                _safe_cell(row["direction"]), _safe_cell(row["updated_at"]),
+            ])
+        self.respond(
+            200,
+            buf.getvalue().encode("utf-8"),
+            "text/csv; charset=utf-8",
+            (("Content-Disposition", 'attachment; filename="KAVACH-BDA-register.csv"'),),
+        )
 
     def _handle_session_info(self):
         account = self.require_account()

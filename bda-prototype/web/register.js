@@ -70,10 +70,30 @@ function listed() {
   return directions.filter(item => item.due_state === filter);
 }
 
+function syncWingOptions() {
+  const select = byId('wing-filter');
+  if (!select) return;
+  const current = select.value;
+  const wings = [...new Set(directions.map(item => item.wing).filter(Boolean))].sort();
+  select.replaceChildren(new Option('All wings', ''), ...wings.map(wing => new Option(wing, wing)));
+  if (wings.includes(current)) select.value = current;
+}
+
 function renderList() {
+  syncWingOptions();
   const query = byId('case-search').value.trim().toLowerCase();
-  const rows = listed().filter(item => [item.case_reference, item.direction, item.officer, item.layout_name, item.wing]
+  const wing = byId('wing-filter')?.value ?? '';
+  const rows = listed().filter(item => (!wing || item.wing === wing) && [item.case_reference, item.direction, item.officer, item.layout_name, item.wing]
     .some(value => value?.toLowerCase().includes(query)));
+  const countNode = byId('queue-count');
+  if (countNode) countNode.textContent = directions.length ? `(${rows.length} of ${directions.length})` : '';
+  const csvLink = byId('export-csv');
+  if (csvLink) {
+    const params = new URLSearchParams();
+    if (wing) params.set('wing', wing);
+    csvLink.href = params.toString() ? `/api/register/export.csv?${params}` : '/api/register/export.csv';
+    csvLink.hidden = !directions.length;
+  }
   const entries = rows.map(item => {
     const row = element('tr');
     const caseCell = element('td');
@@ -678,3 +698,5 @@ byId('limit-apply').addEventListener('click', async () => {
     if (ticket === limitRequest) byId('limit-result').textContent = error.message;
   }
 });
+
+byId('wing-filter')?.addEventListener('change', renderList);
