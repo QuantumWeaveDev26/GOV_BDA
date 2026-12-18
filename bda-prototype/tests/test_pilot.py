@@ -193,7 +193,7 @@ class PilotTests(unittest.TestCase):
         anonymous = self.client()
         with self.request(anonymous, "/register") as response:
             self.assertTrue(response.geturl().endswith("/signin"))
-            self.assertIn(b"Pilot sign-in", response.read())
+            self.assertIn(b'id="sign-in-form"', response.read())
         self.reject(401, anonymous, "/api/register")
         self.reject(401, anonymous, "/api/alerts")
         self.reject(401, anonymous, "/api/oversight")

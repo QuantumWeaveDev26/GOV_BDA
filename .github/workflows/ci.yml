@@ -28,10 +28,13 @@ jobs:
           cache-dependency-path: bda-prototype/package-lock.json
 
       - name: Install Python dependencies
-        run: python -m pip install -r requirements-test.txt -c verified-versions.txt
+        run: python -m pip install -r requirements-browser.txt -c verified-versions.txt
+
+      - name: Install headless Chromium for browser tests
+        run: python -m playwright install --with-deps chromium
 
       - name: Install Node OCR dependencies
         run: npm ci --no-audit --no-fund
 
-      - name: Run full KAVACH test suite
+      - name: Run full KAVACH test suite (including browser smoke tests)
         run: python -B -m unittest discover -s tests -v

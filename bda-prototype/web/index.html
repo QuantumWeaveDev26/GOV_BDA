@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Court order review | KAVACH</title>
   <link rel="stylesheet" href="/styles.css">
@@ -92,7 +93,10 @@
         <p>English or Kannada PDFs · 20 MB and 100 pages per file</p>
         <button id="choose" class="primary" type="button">Choose PDFs</button>
         <input id="upload" multiple type="file" accept="application/pdf,.pdf" hidden>
-        <button id="sample" type="button">Open public BDA orders</button>
+        <div class="drop-links">
+          <button id="try-sample" type="button" hidden>Try sample order</button>
+          <button id="sample" type="button">Open public BDA orders</button>
+        </div>
       </div>
       <div class="settings">
         <h2>Document settings</h2>

@@ -23,7 +23,7 @@ let documentName;
 let originalUrl;
 let selected;
 
-window.kavachOpenOrder = extract;
+window.kavachOpenOrder = analyze;
 
 window.bdaIdentity.then(identity => {
   byId('court-lookup').hidden = identity.account?.role !== 'reviewer';
@@ -372,6 +372,26 @@ upload.addEventListener('change', () => {
     }
   }
   if (files.length) analyze(files[0], files[0].name);
+});
+
+const trySample = byId('try-sample');
+window.bdaIdentity.then(identity => {
+  trySample.hidden = !(identity.mode === 'demo' || identity.account?.role === 'reviewer');
+}).catch(() => {});
+trySample.addEventListener('click', async () => {
+  byId('error').hidden = true;
+  trySample.disabled = true;
+  try {
+    const response = await fetch('/sample.pdf');
+    if (!response.ok) throw new Error('Unable to load the sample order.');
+    await analyze(await response.blob(), 'sample-order.pdf');
+    if (!byId('results').hidden) byId('results').scrollIntoView({behavior: 'smooth'});
+  } catch (error) {
+    byId('error').textContent = error.message;
+    byId('error').hidden = false;
+  } finally {
+    trySample.disabled = false;
+  }
 });
 
 sample.addEventListener('click', async () => {

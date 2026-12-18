@@ -1,3 +1,16 @@
+/* Bundled Kannada font (Noto Sans Kannada, SIL OFL 1.1, see fonts/OFL.txt).
+   unicode-range limits it to Kannada glyphs so Latin text keeps the system font. */
+@font-face {
+  font-family: "KAVACH Kannada"; font-weight: 400; font-display: swap;
+  src: url("/fonts/NotoSansKannada-Regular.woff2") format("woff2");
+  unicode-range: U+0C80-0CFF, U+200C-200D, U+25CC, U+0964-0965;
+}
+@font-face {
+  font-family: "KAVACH Kannada"; font-weight: 500 800; font-display: swap;
+  src: url("/fonts/NotoSansKannada-Bold.woff2") format("woff2");
+  unicode-range: U+0C80-0CFF, U+200C-200D, U+25CC, U+0964-0965;
+}
+
 /* KAVACH — Sovereign Civic-Legal Design System (Operate Mode) */
 :root {
   --rail: 258px;
@@ -21,7 +34,7 @@
   --radius-lg: 16px;
   --ease: cubic-bezier(0.16, 1, 0.3, 1);
 
-  font: 15px/1.55 "Segoe UI Variable", "Segoe UI", system-ui, "Nirmala UI", sans-serif;
+  font: 15px/1.55 "Segoe UI Variable", "Segoe UI", system-ui, "KAVACH Kannada", "Nirmala UI", sans-serif;
   background: var(--surface);
   color: var(--ink);
   font-variant-numeric: tabular-nums;
@@ -51,16 +64,16 @@ svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width:
 }
 .brand {
   display: grid; grid-template-columns: 36px 1fr; align-items: center; gap: 4px 11px;
-  font: 700 24px/1.15 "Cambria", "Georgia", serif; letter-spacing: 0.06em;
+  font: 700 24px/1.15 "Cambria", "Georgia", "KAVACH Kannada", serif; letter-spacing: 0.06em;
   color: #f7faf8; padding: 2px 8px 22px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.12);
 }
 .brand svg { color: #e8c373; height: 34px; width: 34px; filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.25)); }
 .brand-kannada {
-  display: block; font: 600 14px/1.5 "Nirmala UI", "Noto Sans Kannada", sans-serif;
+  display: block; font: 600 14px/1.5 "KAVACH Kannada", "Nirmala UI", "Noto Sans Kannada", sans-serif;
   letter-spacing: normal; color: #b9d7cc; margin-top: 2px;
 }
-.brand small { grid-column: 1/-1; font: 500 12.5px/1.55 "Segoe UI", sans-serif; color: #9ec0b4; margin-top: 6px; letter-spacing: 0; }
+.brand small { grid-column: 1/-1; font: 500 12.5px/1.55 "Segoe UI", "KAVACH Kannada", sans-serif; color: #9ec0b4; margin-top: 6px; letter-spacing: 0; }
 
 .top-nav { display: flex; flex-flow: column; align-items: stretch; gap: 4px; margin: 20px 0; }
 .top-nav a, .top-nav > button {
@@ -139,7 +152,7 @@ svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width:
 }
 .locale-switch button {
   color: #355048; background: transparent; border: 0; min-height: 32px;
-  padding: 4px 13px; font: 600 13px/1.4 "Segoe UI", "Nirmala UI", sans-serif;
+  padding: 4px 13px; font: 600 13px/1.4 "Segoe UI", "KAVACH Kannada", "Nirmala UI", sans-serif;
   border-radius: 6px; transition: all 150ms var(--ease);
 }
 .locale-switch button:hover { background: #e1ece7; color: #0c3d32; }
@@ -153,7 +166,7 @@ svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width:
 main.wrap { width: min(93%, 1280px); padding: 34px 0 72px; }
 .intro { margin-bottom: 24px; }
 h1 {
-  font: 700 clamp(26px, 2.6vw, 36px)/1.18 "Cambria", "Georgia", serif;
+  font: 700 clamp(26px, 2.6vw, 36px)/1.18 "Cambria", "Georgia", "KAVACH Kannada", serif;
   letter-spacing: -0.025em; color: var(--ink); margin-bottom: 6px;
 }
 h2 { font-size: 17px; font-weight: 700; letter-spacing: -0.015em; color: var(--ink); }
@@ -232,11 +245,13 @@ details[open] > summary { margin-bottom: 12px; }
 .drop h2 { font-size: 20px; font-weight: 700; color: var(--ink); }
 .drop p { font-size: 13.5px; color: var(--muted); margin: 6px 0 22px; }
 #choose { padding: 11px 28px; font-size: 14.5px; }
-#sample {
-  color: var(--accent); background: transparent; border: none;
-  margin-top: 10px; font-size: 13.5px; font-weight: 600;
+.drop-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 18px; margin-top: 10px; }
+#sample, #try-sample {
+  color: var(--accent); background: transparent; border: none; box-shadow: none;
+  padding: 6px 4px; font-size: 13.5px; font-weight: 600;
 }
-#sample:hover { text-decoration: underline; background: transparent; }
+#sample:hover, #try-sample:hover { text-decoration: underline; background: transparent; }
+#sample:focus-visible, #try-sample:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
 
 .settings { display: flex; flex-direction: column; gap: 15px; min-width: 0; padding: 4px 0; }
 .settings h2 { padding-bottom: 13px; border-bottom: 1px solid var(--line); font-size: 16px; }
@@ -296,7 +311,7 @@ details[open] > summary { margin-bottom: 12px; }
 }
 .telemetry-card:hover { transform: translateY(-2px); border-color: var(--accent); box-shadow: 0 8px 24px -10px rgba(10, 92, 73, 0.22); }
 .telemetry-label { font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.055em; color: var(--muted); }
-.telemetry-value { font: 700 32px/1.15 "Segoe UI Variable", "Segoe UI", sans-serif; letter-spacing: -0.03em; color: var(--ink); margin-top: 2px; }
+.telemetry-value { font: 700 32px/1.15 "Segoe UI Variable", "Segoe UI", "KAVACH Kannada", sans-serif; letter-spacing: -0.03em; color: var(--ink); margin-top: 2px; }
 .telemetry-sub { font-size: 12.5px; color: var(--muted); }
 .telemetry-danger .telemetry-value { color: #b42318; }
 .telemetry-danger:hover { border-color: #dc2626; }
@@ -338,7 +353,7 @@ details[open] > summary { margin-bottom: 12px; }
   letter-spacing: 0.045em; color: var(--muted);
 }
 .overview-metric dd {
-  font: 700 32px/1.15 "Segoe UI Variable", "Segoe UI", sans-serif;
+  font: 700 32px/1.15 "Segoe UI Variable", "Segoe UI", "KAVACH Kannada", sans-serif;
   letter-spacing: -0.025em; margin-top: 6px; color: var(--ink);
 }
 .overview-metric dd.timing-overdue, .overview-metric dd.timing-high_risk { color: #b42318; }
@@ -469,7 +484,7 @@ dialog.cal-modal {
   padding: 18px 22px; background: #ffffff; border-bottom: 1px solid var(--line);
 }
 .cal-title-group { display: flex; align-items: center; gap: 16px; }
-.cal-title-group h2 { font: 700 22px/1.15 "Cambria", "Georgia", serif; letter-spacing: -0.02em; margin: 0; }
+.cal-title-group h2 { font: 700 22px/1.15 "Cambria", "Georgia", "KAVACH Kannada", serif; letter-spacing: -0.02em; margin: 0; }
 .cal-nav-seg {
   display: inline-flex; border: 1px solid var(--line-strong); border-radius: 8px; overflow: hidden; background: var(--surface-alt);
 }
@@ -691,16 +706,16 @@ main.auth-shell {
 }
 .auth-emblem svg { width: 26px; height: 26px; }
 .auth-brand strong {
-  display: block; font: 700 28px/1.15 "Cambria", "Georgia", serif;
+  display: block; font: 700 28px/1.15 "Cambria", "Georgia", "KAVACH Kannada", serif;
   letter-spacing: 0.06em; color: #ffffff;
 }
 .auth-brand strong span {
-  font: 600 18px/1.4 "Nirmala UI", "Noto Sans Kannada", sans-serif;
+  font: 600 18px/1.4 "KAVACH Kannada", "Nirmala UI", "Noto Sans Kannada", sans-serif;
   letter-spacing: normal; color: #c7dfd5; margin-left: 8px;
 }
 .auth-brand > span { display: block; font-size: 13.5px; color: #9fc2b6; margin-top: 6px; font-weight: 500; }
 .auth-hero h2 {
-  font: 700 clamp(24px, 2.3vw, 32px)/1.22 "Cambria", "Georgia", serif;
+  font: 700 clamp(24px, 2.3vw, 32px)/1.22 "Cambria", "Georgia", "KAVACH Kannada", serif;
   color: #ffffff; letter-spacing: -0.02em; margin: 28px 0 12px;
 }
 .auth-lead { font-size: 14.5px; color: #bdd6cd; line-height: 1.65; margin: 0 0 28px; }
@@ -752,10 +767,12 @@ body.architecture { padding: 0; }
 
 /* Kannada Typography Balance */
 html[lang=kn] :is(h1, h2, h3, h4, button, summary, label, nav a, .app-bar strong, select, dt, p) {
-  font-family: "Nirmala UI", "Noto Sans Kannada", sans-serif; line-height: 1.65; letter-spacing: normal;
+  font-family: "KAVACH Kannada", "Nirmala UI", "Noto Sans Kannada", sans-serif; line-height: 1.65; letter-spacing: normal;
 }
 html[lang=kn] h1 { font-size: clamp(23px, 2.2vw, 33px); }
-html[lang=kn] .top-nav a { font-size: 14px; }
+html[lang=kn] .top-nav a { font-size: 15px; }
+html[lang=kn] :is(button, select, input, label, summary) { font-size: max(14px, 1em); }
+html[lang=kn] .telemetry-label { font-size: 13px; letter-spacing: normal; text-transform: none; }
 html[lang=kn] .month strong { font-size: 11px; overflow-wrap: anywhere; }
 
 /* Responsive Breakpoints */
@@ -814,3 +831,5 @@ html[lang=kn] .month strong { font-size: 11px; overflow-wrap: anywhere; }
   .locale-switch, .masthead, .app-bar { display: none; }
   body { padding: 0; background: white; }
 }
+
+.empty-action { display: inline-block; margin-top: 12px; color: var(--accent); font-weight: 600; }
