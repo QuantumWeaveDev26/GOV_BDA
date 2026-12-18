@@ -74,131 +74,266 @@
   for (const link of nav.querySelectorAll('a')) link.prepend(icon(link.pathname));
   const label = make('span', '', 'user-label');
   tools.append(label);
-  const dialog = make('dialog');
+  const dialog = make('dialog', '', 'cal-modal');
   dialog.setAttribute('aria-label', 'Compliance calendar');
   document.body.append(dialog);
   let month = new Date(today.slice(0, 7) + '-01T00:00:00Z');
   let selectedDay = null;
+  let calWing = '';
   let currentCalendar;
   window.addEventListener('bda-language', () => {
     if (dialog.open && currentCalendar) showCalendar(currentCalendar);
   });
+
+  function collectCalendarEvents(data, wingFilter) {
+    const refToday = data.as_of || today;
+    const byDate = new Map();
+    const pushEvent = (dateStr, ev) => {
+      if (!byDate.has(dateStr)) byDate.set(dateStr, []);
+      byDate.get(dateStr).push(ev);
+    };
+    const entries = (data.entries || []).filter(item => item.due_state !== 'closed' && (!wingFilter || item.wing === wingFilter));
+    for (const item of entries) {
+      if (item.due_date) {
+        const isOverdue = item.due_date < refToday;
+        pushEvent(item.due_date, {
+          date: item.due_date,
+          kind: isOverdue ? 'overdue' : 'compliance',
+          case_reference: item.case_reference,
+          wing: item.wing,
+          layout_name: item.layout_name,
+          direction: item.direction,
+          id: item.id,
+          officer: item.officer,
+        });
+      }
+      if (item.legal_review?.review_by) {
+        pushEvent(item.legal_review.review_by, {
+          date: item.legal_review.review_by,
+          kind: 'legal',
+          case_reference: item.case_reference,
+          wing: item.wing,
+          layout_name: item.layout_name,
+          direction: item.direction,
+          id: item.id,
+          officer: item.officer,
+        });
+      }
+    }
+    // Fallback for oversight roles where entries is aggregate-only
+    if (!data.entries && !wingFilter) {
+      for (const row of data.calendar || []) {
+        const isOverdue = row.date < refToday;
+        pushEvent(row.date, {
+          date: row.date,
+          kind: row.kind === 'legal' ? 'legal' : (isOverdue ? 'overdue' : 'compliance'),
+          case_reference: `${row.count} ${row.kind === 'legal' ? 'Legal review' : 'Compliance'} deadline${row.count > 1 ? 's' : ''}`,
+          wing: 'BDA Aggregate',
+          direction: 'Open compliance overview for wing breakdown.',
+          id: null,
+        });
+      }
+    }
+    return byDate;
+  }
+
   function showCalendar(data) {
     currentCalendar = data;
     const refToday = data.as_of || today;
     const locale = document.documentElement.lang === 'kn' ? 'kn-IN' : 'en-IN';
-    const title = make('h2', month.toLocaleDateString(locale, {month: 'long', year: 'numeric', timeZone: 'UTC'}));
-    const heading = make('div', '', 'actions cal-header');
-    heading.append(title);
+    const eventsByDate = collectCalendarEvents(data, calWing);
 
-    const todayBtn = make('button', 'Today');
-    todayBtn.onclick = () => {
-      month = new Date(refToday.slice(0, 7) + '-01T00:00:00Z');
-      selectedDay = null;
-      showCalendar(data);
-    };
-    const prevBtn = make('button', 'Previous');
+    // Header Bar
+    const topBar = make('div', '', 'cal-top');
+    const titleGroup = make('div', '', 'cal-title-group');
+    const title = make('h2', month.toLocaleDateString(locale, {month: 'long', year: 'numeric', timeZone: 'UTC'}));
+    const navSeg = make('div', '', 'cal-nav-seg');
+    const prevBtn = make('button', '‹');
+    prevBtn.setAttribute('aria-label', 'Previous month');
     prevBtn.onclick = () => { month.setUTCMonth(month.getUTCMonth() - 1); selectedDay = null; showCalendar(data); };
-    const nextBtn = make('button', 'Next');
+    const todayBtn = make('button', 'Today');
+    todayBtn.onclick = () => { month = new Date(refToday.slice(0, 7) + '-01T00:00:00Z'); selectedDay = null; showCalendar(data); };
+    const nextBtn = make('button', '›');
+    nextBtn.setAttribute('aria-label', 'Next month');
     nextBtn.onclick = () => { month.setUTCMonth(month.getUTCMonth() + 1); selectedDay = null; showCalendar(data); };
+    navSeg.append(prevBtn, todayBtn, nextBtn);
+    titleGroup.append(title, navSeg);
+
+    const rightControls = make('div', '', 'cal-controls');
+    const wings = [...new Set((data.entries || []).map(e => e.wing).filter(Boolean))].sort();
+    if (wings.length) {
+      const wingSel = make('select', '', 'cal-wing-select');
+      wingSel.setAttribute('aria-label', 'Filter calendar by wing');
+      wingSel.append(new Option('All wings', ''), ...wings.map(w => new Option(w, w)));
+      wingSel.value = calWing;
+      wingSel.onchange = () => { calWing = wingSel.value; selectedDay = null; showCalendar(data); };
+      rightControls.append(wingSel);
+    }
     const syncLink = make('a', 'Sync (.ics)', 'cal-sync-btn');
     syncLink.href = '/api/calendar.ics';
     syncLink.download = 'KAVACH-BDA-deadlines.ics';
-    const closeBtn = make('button', 'Close');
+    const closeBtn = make('button', '✕', 'cal-close-btn');
+    closeBtn.setAttribute('aria-label', 'Close calendar');
     closeBtn.onclick = () => dialog.close();
-    heading.append(todayBtn, prevBtn, nextBtn, syncLink, closeBtn);
+    rightControls.append(syncLink, closeBtn);
+    topBar.append(titleGroup, rightControls);
 
-    // Build month-jump bar for every month that actually has active deadlines
+    // Active Deadline Months + Legend Sub-Bar
     const monthCounts = new Map();
-    for (const entry of data.calendar || []) {
-      const ym = entry.date.slice(0, 7);
-      monthCounts.set(ym, (monthCounts.get(ym) || 0) + entry.count);
+    for (const [dStr, list] of eventsByDate.entries()) {
+      const ym = dStr.slice(0, 7);
+      monthCounts.set(ym, (monthCounts.get(ym) || 0) + list.length);
     }
     const activeYm = month.toISOString().slice(0, 7);
-    const jumpBar = make('div', '', 'cal-jumps');
+    const subBar = make('div', '', 'cal-subbar');
+    const jumpGroup = make('div', '', 'cal-jumps');
     if (monthCounts.size) {
-      jumpBar.append(make('span', 'Months with deadlines:', 'cal-jump-label'));
+      jumpGroup.append(make('span', 'Active months:', 'cal-jump-label'));
       for (const [ym, count] of [...monthCounts.entries()].sort((a, b) => b[0].localeCompare(a[0]))) {
         const dt = new Date(ym + '-01T00:00:00Z');
-        const labelText = `${dt.toLocaleDateString(locale, {month: 'short', year: 'numeric', timeZone: 'UTC'})} (${count})`;
-        const pill = make('button', labelText, ym === activeYm ? 'cal-jump active' : 'cal-jump');
-        pill.onclick = () => {
-          month = new Date(ym + '-01T00:00:00Z');
-          selectedDay = null;
-          showCalendar(data);
-        };
-        jumpBar.append(pill);
+        const txt = `${dt.toLocaleDateString(locale, {month: 'short', year: 'numeric', timeZone: 'UTC'})} · ${count}`;
+        const pill = make('button', txt, ym === activeYm ? 'cal-jump active' : 'cal-jump');
+        pill.onclick = () => { month = new Date(ym + '-01T00:00:00Z'); selectedDay = null; showCalendar(data); };
+        jumpGroup.append(pill);
       }
+    } else {
+      jumpGroup.append(make('span', 'No active deadlines for this filter', 'cal-jump-label'));
     }
+    const legend = make('div', '', 'cal-legend');
+    legend.append(
+      make('span', 'Overdue', 'leg leg-overdue'),
+      make('span', 'Upcoming', 'leg leg-upcoming'),
+      make('span', 'Legal review', 'leg leg-legal'),
+    );
+    subBar.append(jumpGroup, legend);
 
-    const grid = make('div', '', 'month');
-    for (const day of ['Mon','Tue','Wed','Thu','Fri','Sat','Sun']) grid.append(make('strong', day));
-    for (let i = 0; i < (month.getUTCDay() + 6) % 7; i++) grid.append(make('span'));
-    const agenda = make('div', '', 'agenda');
-    const cursor = new Date(month);
-    const monthEntries = [];
-    while (cursor.getUTCMonth() === month.getUTCMonth()) {
-      const day = cursor.toISOString().slice(0, 10);
-      const dayEvents = (data.calendar || []).filter(item => item.date === day);
-      const classes = [];
-      if (day === refToday) classes.push('today');
-      if (dayEvents.length) classes.push('has-events');
-      if (selectedDay === day) classes.push('selected-day');
-      const cell = make('div', cursor.getUTCDate(), classes.join(' '));
-      for (const entry of dayEvents) {
-        const isOverdue = day < refToday;
-        const badgeKind = entry.kind === 'legal' ? 'legal' : (isOverdue ? 'overdue' : 'compliance');
-        cell.append(make('span', entry.count, badgeKind));
-        monthEntries.push({day, entry, isOverdue});
+    // Split Workspace: Calendar Grid (Left) + Agenda Inspector (Right)
+    const split = make('div', '', 'cal-split');
+    const gridWrap = make('div', '', 'cal-grid-wrap');
+    const weekdays = make('div', '', 'cal-weekdays');
+    for (const wd of ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']) {
+      weekdays.append(make('span', wd, (wd === 'Sat' || wd === 'Sun') ? 'wknd' : ''));
+    }
+    const grid = make('div', '', 'cal-grid');
+
+    // Compute full 5- or 6-week balanced grid including leading/trailing days
+    const firstOfMonth = new Date(month);
+    const leadDays = (firstOfMonth.getUTCDay() + 6) % 7;
+    const startCell = new Date(firstOfMonth);
+    startCell.setUTCDate(startCell.getUTCDate() - leadDays);
+    const daysInMonth = new Date(Date.UTC(month.getUTCFullYear(), month.getUTCMonth() + 1, 0)).getUTCDate();
+    const totalCells = Math.ceil((leadDays + daysInMonth) / 7) * 7;
+
+    const monthEvents = [];
+    for (let i = 0; i < totalCells; i++) {
+      const cellDate = new Date(startCell);
+      cellDate.setUTCDate(startCell.getUTCDate() + i);
+      const iso = cellDate.toISOString().slice(0, 10);
+      const inMonth = cellDate.getUTCMonth() === month.getUTCMonth();
+      const dow = cellDate.getUTCDay();
+      const dayEvents = eventsByDate.get(iso) || [];
+      if (inMonth && dayEvents.length) monthEvents.push(...dayEvents);
+
+      const cls = ['cal-cell'];
+      if (!inMonth) cls.push('is-outside');
+      if (dow === 0 || dow === 6) cls.push('is-weekend');
+      if (iso === refToday) cls.push('is-today');
+      if (dayEvents.length) cls.push('has-events');
+      if (selectedDay === iso) cls.push('is-selected');
+
+      const cell = make('div', '', cls.join(' '));
+      const head = make('div', '', 'cal-cell-head');
+      head.append(make('span', cellDate.getUTCDate(), 'cal-day-num'));
+      if (dayEvents.length) head.append(make('span', dayEvents.length, 'cal-day-count'));
+      cell.append(head);
+
+      const chips = make('div', '', 'cal-chips');
+      for (const ev of dayEvents.slice(0, 2)) {
+        const chip = make('span', ev.case_reference, `cal-chip cal-chip-${ev.kind}`);
+        chip.title = `${ev.case_reference} · ${ev.wing}`;
+        chips.append(chip);
       }
-      if (dayEvents.length) {
+      if (dayEvents.length > 2) chips.append(make('span', `+${dayEvents.length - 2} more`, 'cal-chip cal-chip-more'));
+      cell.append(chips);
+
+      if (inMonth && dayEvents.length) {
+        cell.tabIndex = 0;
+        cell.setAttribute('role', 'button');
+        cell.onclick = () => { selectedDay = selectedDay === iso ? null : iso; showCalendar(data); };
+      } else if (!inMonth && dayEvents.length) {
         cell.tabIndex = 0;
         cell.setAttribute('role', 'button');
         cell.onclick = () => {
-          selectedDay = selectedDay === day ? null : day;
+          month = new Date(iso.slice(0, 7) + '-01T00:00:00Z');
+          selectedDay = iso;
           showCalendar(data);
         };
       }
       grid.append(cell);
-      cursor.setUTCDate(cursor.getUTCDate() + 1);
     }
+    gridWrap.append(weekdays, grid);
 
-    const visibleEntries = selectedDay ? monthEntries.filter(x => x.day === selectedDay) : monthEntries;
+    // Right-Side Inspector Panel
+    const inspector = make('aside', '', 'cal-inspector');
+    const inspHead = make('div', '', 'cal-insp-head');
+    const visibleEvents = selectedDay ? (eventsByDate.get(selectedDay) || []) : monthEvents;
+    const inspTitleText = selectedDay
+      ? new Date(selectedDay + 'T00:00:00Z').toLocaleDateString(locale, {weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC'})
+      : `${month.toLocaleDateString(locale, {month: 'long', year: 'numeric', timeZone: 'UTC'})} (${monthEvents.length})`;
+    inspHead.append(make('h3', inspTitleText));
     if (selectedDay) {
-      const clearBar = make('div', '', 'cal-filter-bar');
-      clearBar.append(make('strong', `Showing deadlines for ${selectedDay}`));
-      const showAll = make('button', 'Show entire month');
-      showAll.onclick = () => { selectedDay = null; showCalendar(data); };
-      clearBar.append(showAll);
-      agenda.append(clearBar);
+      const resetBtn = make('button', 'All month', 'cal-reset-btn');
+      resetBtn.onclick = () => { selectedDay = null; showCalendar(data); };
+      inspHead.append(resetBtn);
     }
-    for (const {day, entry, isOverdue} of visibleEntries) {
-      const kindLabel = entry.kind === 'legal' ? 'legal review' : (isOverdue ? 'overdue compliance' : 'compliance');
-      const line = make('p', `${day} · ${entry.count} ${kindLabel} due`, isOverdue ? 'cal-overdue-row' : '');
-      for (const item of data.entries ?? []) {
-        const itemDate = entry.kind === 'legal' ? item.legal_review?.review_by : item.due_date;
-        if (itemDate === day && item.due_state !== 'closed') {
-          const a = make('a', `${item.case_reference} (${item.wing})`);
-          a.href = '/register#direction-' + item.id;
-          a.onclick = () => dialog.close();
-          line.append(a);
+    inspector.append(inspHead);
+
+    const listWrap = make('div', '', 'cal-insp-list');
+    if (visibleEvents.length) {
+      for (const ev of visibleEvents) {
+        const card = make('article', '', `cal-event-card cal-event-${ev.kind}`);
+        const cardTop = make('div', '', 'cal-event-top');
+        const pillText = ev.kind === 'overdue' ? 'Overdue' : ev.kind === 'legal' ? 'Legal review' : 'Compliance due';
+        cardTop.append(make('span', pillText, `cal-badge cal-badge-${ev.kind}`), make('time', ev.date));
+        card.append(cardTop);
+        card.append(make('strong', ev.case_reference, 'cal-event-case'));
+        const snippet = (ev.direction || '').length > 110 ? ev.direction.slice(0, 110) + '…' : (ev.direction || '');
+        if (snippet) card.append(make('p', snippet, 'cal-event-desc'));
+        const cardFoot = make('div', '', 'cal-event-foot');
+        const tags = make('div', '', 'cal-event-tags');
+        tags.append(make('span', ev.wing, 'pill pill-wing'));
+        if (ev.layout_name) tags.append(make('span', ev.layout_name, 'pill pill-layout'));
+        cardFoot.append(tags);
+        if (ev.id) {
+          const openLink = make('a', 'Open →', 'cal-open-link');
+          openLink.href = '/register#direction-' + ev.id;
+          openLink.onclick = () => dialog.close();
+          cardFoot.append(openLink);
         }
+        card.append(cardFoot);
+        listWrap.append(card);
       }
-      agenda.append(line);
+    } else {
+      const emptyBox = make('div', '', 'cal-empty');
+      emptyBox.append(make('strong', 'No deadlines in this month'));
+      emptyBox.append(make('p', monthCounts.size ? 'Select one of the active deadline months above to inspect due orders.' : 'Verified court compliance dates will appear here automatically.'));
+      listWrap.append(emptyBox);
     }
-    if (!visibleEntries.length) {
-      agenda.append(make('p', monthCounts.size ? 'No verified deadlines in this month. Choose an active month above.' : 'No verified deadlines scheduled yet.'));
-    }
-    dialog.replaceChildren(heading, ...(monthCounts.size ? [jumpBar] : []), grid, agenda);
+    inspector.append(listWrap);
+
+    split.append(gridWrap, inspector);
+    dialog.replaceChildren(topBar, subBar, split);
   }
+
   calendar.onclick = async () => {
     if (document.body.classList.contains('expanded')) menu.click();
-    dialog.replaceChildren(make('p', 'Loading deadlines…'));
+    dialog.replaceChildren(make('p', 'Loading compliance calendar…'));
     dialog.showModal();
     try {
       const response = await fetch('/api/oversight');
       const data = await response.json();
       if (!response.ok) throw new Error(data.error);
+      calWing = '';
       const refToday = data.as_of || today;
       const curYm = refToday.slice(0, 7);
       const dates = (data.calendar || []).map(item => item.date).sort();
