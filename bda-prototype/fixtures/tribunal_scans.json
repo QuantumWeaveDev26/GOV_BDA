@@ -1,0 +1,297 @@
+[
+  {
+    "case": "EA 10/2023",
+    "annexure": "A",
+    "page": 13,
+    "rotate_clockwise": 0,
+    "url": "https://www.greentribunal.gov.in/sites/default/files/news_updates/EA%2010%20of%202023%20Report%20by%20R1.pdf",
+    "sha256": "7f10d516b714efded6d6b424030b54af2ffe2e3510cf1d1dc28f626ad373948a",
+    "phrases": [
+      "ಭೂಮಾಪನ",
+      "ಭೂದಾಖಲೆಗಳ"
+    ],
+    "surveys": []
+  },
+  {
+    "case": "EA 10/2023",
+    "annexure": "B",
+    "page": 19,
+    "rotate_clockwise": 0,
+    "url": "https://www.greentribunal.gov.in/sites/default/files/news_updates/EA%2010%20of%202023%20Report%20by%20R1.pdf",
+    "sha256": "7f10d516b714efded6d6b424030b54af2ffe2e3510cf1d1dc28f626ad373948a",
+    "phrases": [
+      "ಬೆಂಗಳೂರು ಅಭಿವೃದ್ಧಿ ಪ್ರಾಧಿಕಾರ",
+      "ಅನೌಪಚಾರಿಕ ಟಿಪ್ಪಣಿ"
+    ],
+    "surveys": [
+      "43"
+    ]
+  },
+  {
+    "case": "EA 10/2023",
+    "annexure": "E",
+    "page": 31,
+    "rotate_clockwise": 0,
+    "url": "https://www.greentribunal.gov.in/sites/default/files/news_updates/EA%2010%20of%202023%20Report%20by%20R1.pdf",
+    "sha256": "7f10d516b714efded6d6b424030b54af2ffe2e3510cf1d1dc28f626ad373948a",
+    "phrases": [
+      "ಕರ್ನಾಟಕ ಸರ್ಕಾರದ ಸಚಿವಾಲಯ",
+      "ವಿಕಾಸ ಸೌಧ"
+    ],
+    "surveys": []
+  },
+  {
+    "case": "EA 10/2023",
+    "annexure": "N",
+    "page": 66,
+    "rotate_clockwise": 90,
+    "url": "https://www.greentribunal.gov.in/sites/default/files/news_updates/EA%2010%20of%202023%20Report%20by%20R1.pdf",
+    "sha256": "7f10d516b714efded6d6b424030b54af2ffe2e3510cf1d1dc28f626ad373948a",
+    "phrases": [
+      "ಕರ್ನಾಟಕ ರಾಜಪತ್ರ",
+      "ವಿಶೇಷ ಪತ್ರಿಕೆ"
+    ],
+    "surveys": []
+  },
+  {
+    "case": "EA 10/2023",
+    "annexure": "P",
+    "page": 158,
+    "rotate_clockwise": 0,
+    "url": "https://www.greentribunal.gov.in/sites/default/files/news_updates/EA%2010%20of%202023%20Report%20by%20R1.pdf",
+    "sha256": "7f10d516b714efded6d6b424030b54af2ffe2e3510cf1d1dc28f626ad373948a",
+    "phrases": [
+      "ಕರ್ನಾಟಕ ಸರ್ಕಾರ",
+      "ಬಹುಮಹಡಿ ಕಟ್ಟಡ"
+    ],
+    "surveys": []
+  },
+  {
+    "case": "OA 312/2022",
+    "annexure": "III",
+    "page": 16,
+    "rotate_clockwise": 0,
+    "url": "https://www.greentribunal.gov.in/sites/default/files/news_updates/Reply%20by%20Applicant%20to%20the%20Report%20in%20OA%20No.%20312%20of%202022%20%28Vilasini%20Ramkumar%20%26%20Ors.%20Vs.%20State%20of%20Karnataka%29.pdf",
+    "sha256": "4aca308c9480dcc664923bbd6e96dd7985b478e4fb8de069acefa62683ac08e2",
+    "phrases": [
+      "ಭೂಮಾಪನ",
+      "ಭೂದಾಖಲೆಗಳ ಇಲಾಖೆ"
+    ],
+    "surveys": []
+  },
+  {
+    "case": "OA 37/2023",
+    "annexure": "R1 May 2025",
+    "page": 4,
+    "rotate_clockwise": 0,
+    "url": "https://www.greentribunal.gov.in/sites/default/files/news_updates/OA%2037%20of%202023%20Report%20by%20R2.pdf",
+    "sha256": "7a73358f9090e7f8ed8359bd972ffac7ab3fd8b00859a3ca104a94219a4a7a8c",
+    "phrases": [
+      "ಕಂದಾಯ ಇಲಾಖೆ",
+      "ಬೆಂಗಳೂರು ಪೂರ್ವ"
+    ],
+    "surveys": [
+      "21/1",
+      "21/2",
+      "21/3",
+      "23",
+      "24",
+      "124",
+      "125"
+    ]
+  },
+  {
+    "case": "OA 37/2023",
+    "annexure": "R1 Feb 2026",
+    "page": 5,
+    "rotate_clockwise": 0,
+    "url": "https://www.greentribunal.gov.in/sites/default/files/news_updates/OA%2037%20of%202023%20Report%20filed%20by%20R2.pdf",
+    "sha256": "5b626fc5348e975318bb2741bb5141b98ac811f7856b701db22095c82ab400e9",
+    "phrases": [
+      "ಕಂದಾಯ ಇಲಾಖೆ",
+      "ಬೆಂಗಳೂರು ಪೂರ್ವ"
+    ],
+    "surveys": [
+      "21/1",
+      "21/2",
+      "21/3",
+      "23",
+      "24",
+      "124",
+      "125"
+    ]
+  },
+  {
+    "case": "OA 53/2023",
+    "annexure": "R1",
+    "page": 7,
+    "rotate_clockwise": 0,
+    "url": "https://www.greentribunal.gov.in/sites/default/files/news_updates/OA%2053%20of%202023%20report%20filed%20by%20R4.pdf",
+    "sha256": "e4e74d2a1f282c50cba4b72254374e7aa7f622c70779e73c8fe374044164f74a",
+    "phrases": [
+      "ಕರ್ನಾಟಕ ಸರ್ಕಾರ",
+      "ಉತ್ತರಹಳ್ಳಿ ಹೋಬಳಿ"
+    ],
+    "surveys": [
+      "90"
+    ]
+  },
+  {
+    "case": "OA 228/2024",
+    "annexure": "R1",
+    "page": 6,
+    "rotate_clockwise": 0,
+    "url": "https://www.greentribunal.gov.in/sites/default/files/news_updates/OA%20228%20of%202024%20Report%20of%20R-2.pdf",
+    "sha256": "3b074d9d0a22a4a95db56c85be7bcf95b1753c5d92162433a939d6d9ec6de592",
+    "phrases": [
+      "ಅರಣ್ಯ ಇಲಾಖೆ",
+      "ಗೋಕಾಕ"
+    ],
+    "surveys": []
+  },
+  {
+    "case": "OA 228/2024",
+    "annexure": "R2",
+    "page": 10,
+    "rotate_clockwise": 0,
+    "url": "https://www.greentribunal.gov.in/sites/default/files/news_updates/OA%20228%20of%202024%20Report%20of%20R-2.pdf",
+    "sha256": "3b074d9d0a22a4a95db56c85be7bcf95b1753c5d92162433a939d6d9ec6de592",
+    "phrases": [
+      "ಕರ್ನಾಟಕ ಸರ್ಕಾರ",
+      "ಗೋಕಾಕ"
+    ],
+    "surveys": []
+  },
+  {
+    "case": "Appeal 36/2025",
+    "annexure": "R1",
+    "page": 3,
+    "rotate_clockwise": 0,
+    "url": "https://www.greentribunal.gov.in/sites/default/files/news_updates/Appeal%20No.%2036%20of%202025%20Memo%20of%20R-4.pdf",
+    "sha256": "54d64671a9107cfe20f66b5a4447f31d76b873a6471ffe04fea872df84006521",
+    "phrases": [
+      "ಕರ್ನಾಟಕ ಸರ್ಕಾರ",
+      "ಅರಣ್ಯ ಸಂರಕ್ಷಣಾಧಿಕಾರಿ"
+    ],
+    "surveys": []
+  },
+  {
+    "case": "OA 145/2022",
+    "annexure": "R9",
+    "page": 71,
+    "rotate_clockwise": 0,
+    "url": "https://www.greentribunal.gov.in/sites/default/files/news_updates/14522_0.pdf",
+    "sha256": "bed005094ce2afd02b2dd746238a41781133b3193665f3c98c18a69c39602937",
+    "phrases": [
+      "ಜಿಲ್ಲಾಧಿಕಾರಿಗಳು",
+      "ವರ್ತೂರು ಹೋಬಳಿ"
+    ],
+    "surveys": [
+      "326"
+    ]
+  },
+  {
+    "case": "OA 145/2022",
+    "annexure": "R13",
+    "page": 181,
+    "rotate_clockwise": 0,
+    "url": "https://www.greentribunal.gov.in/sites/default/files/news_updates/14522_0.pdf",
+    "sha256": "bed005094ce2afd02b2dd746238a41781133b3193665f3c98c18a69c39602937",
+    "phrases": [
+      "ಮಹಾನಗರ ಪಾಲಿಕೆ",
+      "ಪ್ರಮಾಣ ಪತ್ರ"
+    ],
+    "surveys": []
+  },
+  {
+    "case": "OA 225/2021",
+    "annexure": "I",
+    "page": 5,
+    "rotate_clockwise": 0,
+    "url": "https://www.greentribunal.gov.in/sites/default/files/news_updates/22521_4.pdf",
+    "sha256": "33ad83b4ee301bf085a85c695a77e15a98c45cc7816d94b16d89124bc703617c",
+    "phrases": [
+      "ಕರ್ನಾಟಕ ಸರ್ಕಾರ",
+      "ಕಾರವಾರ"
+    ],
+    "surveys": []
+  },
+  {
+    "case": "OA 225/2021",
+    "annexure": "II",
+    "page": 18,
+    "rotate_clockwise": 0,
+    "url": "https://www.greentribunal.gov.in/sites/default/files/news_updates/22521_4.pdf",
+    "sha256": "33ad83b4ee301bf085a85c695a77e15a98c45cc7816d94b16d89124bc703617c",
+    "phrases": [
+      "ಪರಿಸರ",
+      "ಕಾರವಾರ"
+    ],
+    "surveys": []
+  },
+  {
+    "case": "OA 225/2021",
+    "annexure": "III",
+    "page": 35,
+    "rotate_clockwise": 0,
+    "url": "https://www.greentribunal.gov.in/sites/default/files/news_updates/22521_4.pdf",
+    "sha256": "33ad83b4ee301bf085a85c695a77e15a98c45cc7816d94b16d89124bc703617c",
+    "phrases": [
+      "ಸದಸ್ಯರು ಮತ್ತು ಅಧಿಕಾರಿಗಳು",
+      "ಬಹುಮಹಡಿ ಕಟ್ಟಡ"
+    ],
+    "surveys": []
+  },
+  {
+    "case": "OA 87/2022",
+    "annexure": "R1",
+    "page": 6,
+    "rotate_clockwise": 0,
+    "url": "https://www.greentribunal.gov.in/sites/default/files/news_updates/OA%2087%20of%202022%20Report%20by%20R1.pdf",
+    "sha256": "596139fb5f4b6ebf3a50e1e50c77cea65b0534bff44ebda5c2c43def3f4ed300",
+    "phrases": [
+      "ರೆಕಾರ್ಡ್",
+      "ಸರ್ವೆ ನಂಬರು"
+    ],
+    "surveys": []
+  },
+  {
+    "case": "OA 87/2022",
+    "annexure": "R2",
+    "page": 16,
+    "rotate_clockwise": 0,
+    "url": "https://www.greentribunal.gov.in/sites/default/files/news_updates/OA%2087%20of%202022%20Report%20by%20R1.pdf",
+    "sha256": "596139fb5f4b6ebf3a50e1e50c77cea65b0534bff44ebda5c2c43def3f4ed300",
+    "phrases": [
+      "ಎಕರೆ",
+      "ಉತ್ತಮ"
+    ],
+    "surveys": []
+  },
+  {
+    "case": "OA 87/2022",
+    "annexure": "R3",
+    "page": 18,
+    "rotate_clockwise": 0,
+    "url": "https://www.greentribunal.gov.in/sites/default/files/news_updates/OA%2087%20of%202022%20Report%20by%20R1.pdf",
+    "sha256": "596139fb5f4b6ebf3a50e1e50c77cea65b0534bff44ebda5c2c43def3f4ed300",
+    "phrases": [
+      "ಹಕ್ಕು ಬದಲಾವಣೆ",
+      "ನಿಯಮಗಳು"
+    ],
+    "surveys": []
+  },
+  {
+    "case": "OA 125/2024",
+    "annexure": "R3",
+    "page": 22,
+    "rotate_clockwise": 0,
+    "url": "https://www.greentribunal.gov.in/sites/default/files/news_updates/OA%20125%20of%202024%20Report%20filed%20by%20R57.pdf",
+    "sha256": "13bf3374b3b01b8af715c90ed5d30717cb04bdc166b8917d893913eb64a45918",
+    "phrases": [
+      "ಸರ್ಕಾರದ",
+      "ಉಡುಪಿ ಜಿಲ್ಲೆ"
+    ],
+    "surveys": []
+  }
+]

@@ -21,8 +21,8 @@ CASE_NUMBER = re.compile(
 )
 NEUTRAL_CITATION = re.compile(r"\b\d{4}:KHC(?:-K|-D)?:\d{2,7}(?:-DB)?\b")
 SURVEY_NUMBER = re.compile(
-    r"(?:\bSy\.?\s*Nos?\.?\s*|\bSurvey\s+Nos?\.?\s*|ಸರ್ವೆ\s*(?:ನಂ\.?|ಸ[ಂ೦]ಖ್ಯೆ)\s*)"
-    r"\d{1,4}(?:\s*[/\-]\s*[A-Za-z0-9೦-೯]{1,5})?(?:\s*(?:and|,|&)\s*\d{1,4}(?:\s*[/\-]\s*[A-Za-z0-9೦-೯]{1,5})?){0,3}",
+    r"(?:\bSy\.?\s*Nos?\.?\s*|\bSurvey\s+Nos?\.?\s*|(?:ಸರ್ವೆ|ಸರ್ವೇ|ಸ\.)\s*(?:ನ[ಂ೦]\.?|ಸ[ಂ೦]ಖ್ಯೆ)\s*[:\-]?\s*)"
+    r"\d{1,4}(?:\s*[/\-]\s*[A-Za-z0-9೦-೯]{1,5})?(?:\s*(?:and|ಮತ್ತು|,|&)\s*\d{1,4}(?:\s*[/\-]\s*[A-Za-z0-9೦-೯]{1,5})?){0,15}(?!\d|\s*/|-\d)",
     re.IGNORECASE,
 )
 SITE_NUMBER = re.compile(

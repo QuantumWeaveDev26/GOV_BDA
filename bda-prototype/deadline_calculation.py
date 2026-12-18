@@ -31,7 +31,7 @@ CALENDAR_QUALIFIER = re.compile(
     r"\b(?:excluding|including)\s+(?:(?:all\s+)?(?:court\s+)?holidays|weekends|working\s+days)|"
     r"\b(?:and\s+in\s+any\s+event|whichever\s+is\s+(?:earlier|later))\b", re.I
 )
-TIME_SUFFIX = re.compile(r"\b(?:at|before|by)\s+\d{1,2}(?::\d{2}|\s*[ap]\.?m\.?)", re.I)
+TIME_SUFFIX = re.compile(r"\b(?:at|before|by)\s+\d{1,2}(?:[.:]\d{2}|\s*[ap]\.?m\.?)", re.I)
 
 
 class CalendarError(RegisterError):

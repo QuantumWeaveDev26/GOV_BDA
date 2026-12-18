@@ -50,6 +50,8 @@ BDA = re.compile(
     r"ಬೆ[ಂ೦]ಗಳೂರು\s+ಅಭಿವೃ(?:ದ್ಧಿ|ದ್ದಿ)\s+ಪ್ರಾಧಿಕಾರ", re.I
 )
 DIRECTION = re.compile(
+    r"\b(?:is|are)\s+(?:hereby\s+)?restrained\s+from\b|"
+    r"\b(?:allotment|payment|refund|transfer|decision)\b[^.;]{0,75}\bshould be (?:made|completed|issued) within\b|"
     r"\bdisposed\s+off?,?\s+directing\s+(?:the\s+)?respondents?\b|"
     r"\b(?:is|are|be|hereby|accordingly)\s+(?:hereby\s+|accordingly\s+)?directed\b|"
     r"\b(?:we|this court|i)\s+(?:hereby\s+|accordingly\s+)?direct\b|"
@@ -105,8 +107,9 @@ UNIT = rf"(?:working\s+days?|business\s+days?|calendar\s+days?|days?|weeks?|mont
 MONTH = r"(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)"
 DATE = rf"(?:\d{{4}}-\d{{2}}-\d{{2}}|\d{{1,2}}[./-]\d{{1,2}}[./-]\d{{2,4}}|\d{{1,2}}(?:st|nd|rd|th)?\s+{MONTH}\.?[,]?\s+\d{{4}}|{MONTH}\.?\s+\d{{1,2}}(?:st|nd|rd|th)?[,]?\s+\d{{4}})"
 DEADLINE = re.compile(
-    rf"(?P<fixed>(?:on\s+or\s+before|not\s+later\s+than|no\s+later\s+than|by|before)\s+(?:the\s+)?{DATE})|"
-    rf"(?P<relative>\b(?:within|not\s+later\s+than|no\s+later\s+than|in)\s+(?:(?:a\s+period|an?\s+(?:outer|upper)\s+limit|a\s+maximum|the\s+next)\s+(?:of\s+)?)?{NUMBER}(?:\s*\(\d{{1,4}}\))?\s+{UNIT}\b|"
+    rf"(?P<fixed>\bon\s+{DATE}\s+at\s+\d{{1,2}}(?:[.:]\d{{2}})?\s*[ap]\.?m\.?|"
+    rf"(?:on\s+or\s+before|not\s+later\s+than|no\s+later\s+than|by|before)\s+(?:the\s+)?{DATE})|"
+    rf"(?P<relative>\b(?:within|not\s+later\s+than|no\s+later\s+than|in)\s+(?:(?:a\s+period|(?:an?\s+)?(?:outer|upper)\s+limit|a\s+maximum|the\s+next)\s+(?:of\s+)?)?{NUMBER}(?:\s*\(\d{{1,4}}\))?\s+{UNIT}\b|"
     rf"{NUMBER}\s+(?:{UNIT}\s*(?:ಒಳಗೆ|ಒಳಗಾಗಿ)|{KANNADA_PLURAL_UNIT}ಲ್ಲಿ(?![\w\u0C80-\u0CFF])))|"
     r"(?P<event>\b(?:on\s+or\s+before|by|before)\s+the\s+next\s+(?:date|hearing|listing)\b|"
     r"\b(?:until|till)\s+such\s+(?:date|time)\b|"
@@ -116,7 +119,7 @@ DEADLINE = re.compile(
 TRIGGER = re.compile(
     r"^\s*,?\s*(?P<event>thereafter\b|from\s+then\b|hereof\b|ಇಂದ|"
     r"(?:from|after|of)\s+(?:today|this\s+order)\b|"
-    r"(?:from|after|of)\s+(?:the\s+)?(?:date\s+of\s+)?"
+    r"(?:from|after|of)\s+(?:the\s+)?(?:date\s+of\s+(?:the\s+)?)?"
     r"(?:receipt|receiving|service|communication|production|filing|submission|presentation|passing|uploading|pronouncement|such\s+\w+)"
     r"(?:(?!\s+(?:by\s+paying|in\s+accordance|and\s+if)\b)[^;,.।]){0,140})", re.I
 )
@@ -271,6 +274,9 @@ def clauses(text, start, end):
 def deadline_mentions(excerpt):
     deadlines = []
     for match in DEADLINE.finditer(excerpt):
+        if match.lastgroup == "fixed" and re.match(r"on\s+\d", match.group(), re.I):
+            if not re.search(r"\b(?:shall|must|directed|ordered|scheduled)\b", excerpt[:match.start()], re.I):
+                continue
         event = TRIGGER.match(excerpt[match.end():]) if match.lastgroup == "relative" else None
         before = KANNADA_TRIGGER.search(excerpt[:match.start()]) if match.lastgroup == "relative" else None
         start = before.start() if before else match.start()
@@ -367,11 +373,17 @@ def rule_evidence(pages, *, kannada_dispositions=True):
                 is_disposition = any(
                     not any(first < cue.end() and last > cue.start() for first, last in quoted) for cue in recent
                 )
-            if not is_disposition and not DIRECTION.search(excerpt):
+            # An agreement is a review candidate only when adopted by the final order.
+            joint_memo = re.search(r"\b(?:this|the) (?:writ )?petition (?:stands|is) disposed of in\s+terms\s+of\s+the\s+joint\s+memo\b",
+                                   text[end:end + 400], re.I)
+            adopted_promise = joint_memo and re.search(r"\brespondents? agreed to (?:consider|pay|allot|execute)\b", excerpt, re.I)
+            if adopted_promise:
+                in_quote = True
+            if not adopted_promise and not is_disposition and not DIRECTION.search(excerpt):
                 continue
             deadlines = deadline_mentions(excerpt)
             bda = BDA.search(excerpt)
-            if re.search(r"\b(?:he|she|counsel|petitioner)\s+(?:therefore\s+)?(?:submits|prays|claims|requests|contends)\s+that\b", excerpt, re.I):
+            if re.search(r"\b(?:he|she|counsel|petitioner)\s+(?:therefore\s+)?(?:submits|prays|claims|requests|contends|contended|submitted|argued)\s+that\b", excerpt, re.I):
                 continue
             if (not is_disposition and CASE_ONLY.search(excerpt) and not deadlines and not bda
                     and not re.search(r"\bdirecting\s+(?:the\s+)?respondents?\b", excerpt, re.I)):
@@ -399,6 +411,9 @@ def rule_evidence(pages, *, kannada_dispositions=True):
                 "sources": sources,
                 "review_required": True,
             })
+            if adopted_promise:
+                candidates[-1]["adoption_sources"] = source_segments(
+                    text, spans, end + joint_memo.start(), end + joint_memo.end())
     return candidates, adoption_sources
 
 
@@ -506,9 +521,19 @@ def structured_order(metadata, candidates, pages):
 
     disposal = None
     ending = " ".join(page["text"] for page in pages[-2:])
-    if re.search(r"\b(?:petition|appeal|case)s?\s+(?:is|are|stands?)\s+disposed\b", compact(ending), re.I):
+    # Only infer a decision date from a heading and a final disposition.
+    # Pending applications being disposed of alone do not establish disposal.
+    disposition = re.compile(
+        r"\b(?:petition|appeal|case)s?\s+(?:is|are|stands?)\s+"
+        r"(?:(?:hereby|accordingly|partly|thus|therefore)\s+){0,2}(?:disposed?|allowed|dismissed)\b"
+        r"|\b(?:we|I) deem it appropriate to dispose (?:of )?the (?:subject )?(?:writ )?(?:petition|appeal)\b"
+        r"|\b(?:appeal|petition) does not survive and the same is dismissed\b"
+        r"|\bwe\s+(?:dispose of|dismiss|allow)\s+(?:this|these|the)\s+(?:writ )?(?:appeal|petition)s?\b"
+        r"|\b(?:in view of|consequent upon) (?:the )?disposal of (?:this|the|these) (?:writ )?(?:appeal|petition)s?\b",
+        re.I)
+    if disposition.search(compact(ending)):
         header = compact(pages[0]["text"][:500])
-        found = re.search(r"DATED THIS THE (.+?\d{4})\b", header, re.I)
+        found = re.search(r"(?:DATED THIS THE|AT BENGALURU ON THE) (.+?\d{4})\b", header, re.I)
         if found:
             try:
                 disposal = fixed_date(re.sub(" DAY OF ", " ", found[1], flags=re.I)).isoformat()
@@ -574,6 +599,11 @@ def extract_order(data, *, model=None, scan_page=None, local_ocr=False, full_ocr
     unreadable = [page["page"] for page in pages if len(compact(page["text"])) < MIN_PAGE_TEXT]
     if unreadable:
         warnings.append(f"Little or no readable text on pages {', '.join(map(str, unreadable))}. Review these pages in the original PDF.")
+    for scan in ocr_review:
+        if scan["confidence"] < 75:
+            warnings.append(f"Low OCR confidence on page {scan['page']}. Check names, dates and property numbers against the scan.")
+        if re.search(r"(?:ಸ\.|ಸರ್ವೆ|ಸರ್ವೇ)\s*ನ[ಂ೦]\.?\s*\d+\s*/(?![0-9೦-೯])", scan["text"]):
+            warnings.append(f"Possible incomplete survey subdivision on page {scan['page']}. Verify the full number manually.")
     candidates, adoption_sources = rule_evidence(pages, kannada_dispositions=model is None)
     ai_status = "disabled"
     if model:

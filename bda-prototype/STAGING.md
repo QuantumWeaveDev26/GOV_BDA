@@ -95,3 +95,5 @@ Select **Official downloads** in the public dashboard. A direct copy takes prece
 Both examples require receipt evidence for the three-month period. Check the precise trigger and any separate fixed appointments against the PDF. Do not count public previews as confirmed arrears. Neither example validates OCR on real Kannada annexures. The bilingual scan fixture exercises local OCR and rule-based extraction.
 
 Reviewers should compare highlighted wording with the original, including surrounding paragraphs. Ambiguous or unmatched text requires manual checking. The demo persists reviews under a shared demo identity. Use authenticated pilot mode for attribution. Save approval again after editing the direction or date. SQLite triggers protect review and event history against ordinary edits and deletions. New review receipts form a SHA-256 chain per PDF. A database administrator could replace the history. Independently retained, write-protected receipts and backups are required for stronger assurance.
+
+See [developer evaluation](STUDY.md) for the public Kannada corpus, accuracy measurements and validation limits.
