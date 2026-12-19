@@ -5,7 +5,7 @@ from contextlib import closing
 from datetime import date, datetime
 import sns_sms
 from email.message import EmailMessage
-from email.utils import make_msgid
+from email.utils import formatdate, make_msgid
 from hashlib import sha256
 import json
 import os
@@ -114,12 +114,58 @@ def smtp_configured():
     ))
 
 
+def smtp_blocker():
+    host = os.getenv("BDA_SMTP_HOST", "").strip().lower().rstrip(".")
+    sender = (os.getenv("BDA_SMTP_FROM") or os.getenv("BDA_SMTP_USER", "")).strip().lower()
+    if not host:
+        return "missing_host"
+    if not re.fullmatch(r"[^@<>\s]+@[a-z0-9.-]+\.[a-z]+", sender):
+        return "invalid_from"
+    port = os.getenv("BDA_SMTP_PORT", "587").strip()
+    if not re.fullmatch(r"[0-9]{1,5}", port) or not 1 <= int(port) <= 65535:
+        return "unsupported_port"
+    if host not in {"localhost", "127.0.0.1"} and os.getenv("BDA_SMTP_PORT") != "465" and os.getenv("BDA_SMTP_STARTTLS", "1").strip() == "0":
+        return "tls_required"
+    if host.startswith("email-smtp.") and host.endswith(".amazonaws.com"):
+        if sender.split("@")[1] in {"gmail.com", "googlemail.com"}:
+            return "ses_cannot_sign_gmail_domain"
+        if not os.getenv("BDA_SMTP_USER", "").strip() or not os.getenv("BDA_SMTP_PASS", "").strip():
+            return "missing_ses_credentials"
+    if host == "smtp.gmail.com":
+        if sender != os.getenv("BDA_SMTP_USER", "").strip().lower() or not os.getenv("BDA_SMTP_PASS", "").strip():
+            return "gmail_requires_matching_authenticated_sender"
+    return None
+
+
 def email_provider_configured():
-    return smtp_configured() or bool(os.environ.get("BDA_RESEND_KEY", "").strip() and os.environ.get("BDA_RESEND_FROM", "").strip())
+    if os.getenv("BDA_SMTP_HOST", "").strip():
+        return smtp_blocker() is None
+    return bool(os.getenv("BDA_RESEND_KEY", "").strip() and os.getenv("BDA_RESEND_FROM", "").strip())
+
+
+class ReceiptMixin:
+    """Keep the provider's final acceptance ID separately from a local Message-ID."""
+    def data(self, msg):
+        code, reply = super().data(msg)
+        match = re.fullmatch(rb"Ok ([a-zA-Z0-9-]{12,128})", reply.strip())
+        if code == 250 and match:
+            self.acceptance_id = match[1].decode("ascii")
+        return code, reply
+
+
+class ReceiptSMTP(ReceiptMixin, smtplib.SMTP):
+    pass
+
+
+class ReceiptSMTPSSL(ReceiptMixin, smtplib.SMTP_SSL):
+    pass
 
 
 def send_smtp_email(address, subject, body, key):
     """Send a real TLS-encrypted email via AWS SES Mumbai, Gmail SMTP, or any standard SMTP relay."""
+    blocker = smtp_blocker()
+    if blocker:
+        raise ValueError(blocker)
     host = os.environ["BDA_SMTP_HOST"].strip()
     port = int(os.environ.get("BDA_SMTP_PORT", "587"))
     username = os.environ.get("BDA_SMTP_USER", "").strip()
@@ -129,6 +175,7 @@ def send_smtp_email(address, subject, body, key):
         raise ValueError("Set BDA_SMTP_FROM or BDA_SMTP_USER for SMTP delivery.")
     msg = EmailMessage()
     msg["From"] = sender
+    msg["Date"] = formatdate(localtime=False, usegmt=True)
     msg["To"] = address
     msg["Subject"] = subject
     msg_id = make_msgid(domain=sender.split("@", 1)[-1] if "@" in sender else "kavach.local")
@@ -137,12 +184,12 @@ def send_smtp_email(address, subject, body, key):
     msg.set_content(body)
     context = ssl.create_default_context()
     if port == 465:
-        with smtplib.SMTP_SSL(host, port, timeout=12, context=context) as client:
+        with ReceiptSMTPSSL(host, port, timeout=12, context=context) as client:
             if username:
                 client.login(username, password)
             client.send_message(msg)
     else:
-        with smtplib.SMTP(host, port, timeout=12) as client:
+        with ReceiptSMTP(host, port, timeout=12) as client:
             client.ehlo()
             if os.environ.get("BDA_SMTP_STARTTLS", "1").strip() != "0":
                 client.starttls(context=context)
@@ -150,6 +197,9 @@ def send_smtp_email(address, subject, body, key):
             if username:
                 client.login(username, password)
             client.send_message(msg)
+    acceptance_id = getattr(client, "acceptance_id", None)
+    if isinstance(acceptance_id, str) and host.startswith("email-smtp."):
+        return "ses:" + acceptance_id
     return f"smtp:{msg_id.strip('<>')}"
 
 
@@ -159,7 +209,7 @@ def provider(channel, address, body, key, *, subject="BDA deadline notice"):
     if channel == "sms" and os.getenv("BDA_SMS_PROVIDER", "twilio") != "twilio":
         return sns_sms.publish(address, body)
     if channel == "email":
-        if smtp_configured():
+        if os.getenv("BDA_SMTP_HOST", "").strip():
             return send_smtp_email(address, subject, body, key)
         payload = json.dumps({"from": os.environ["BDA_RESEND_FROM"], "to": [address],
                               "subject": subject, "text": body}).encode()
@@ -229,7 +279,7 @@ def notify_assignment(register, contacts, record, *, actor, public_origin=None, 
         f"Verified Due Date: {due}\n"
         f"Assigned By     : {actor}\n"
         f"Register Link   : {link}\n\n"
-        f"Direction Excerpt:\n{record.get('direction', '')[:600]}\n"
+        "Sign in to KAVACH to review the source and direction.\n"
     )
     key = sha256(json.dumps(["assignment", record["id"], officer, record.get("updated_at") or ""]).encode()).hexdigest()
     delivered = []
@@ -288,7 +338,7 @@ if __name__ == "__main__":
     if args.deliver and not enabled():
         parser.error("Notifications paused. Set BDA_NOTIFICATIONS_ENABLED=1 to allow delivery.")
     if not args.deliver:
-        print(json.dumps({"mode": "dry-run", "current_destinations": len(selected), "smtp_configured": smtp_configured(),
+        print(json.dumps({"mode": "dry-run", "current_destinations": len(selected), "smtp_configured": smtp_configured(), "smtp_blocker": smtp_blocker(),
                           "enabled": enabled(), "configured_channels": sorted(configured_channels()),
                           "sns_missing": sns_sms.missing_settings() if os.getenv("BDA_SMS_PROVIDER") == "sns" else []}))
     else:

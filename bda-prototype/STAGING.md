@@ -125,3 +125,19 @@ All outbound deadline, assignment and bridge notices default to paused. Dashboar
 For direct AWS SMS set BDA_SMS_PROVIDER=sns, BDA_SNS_SENDER_ID (six letters), BDA_SNS_ENTITY_ID and BDA_SNS_TEMPLATE_ID. Add the approved +91 mobile under sms in the contacts map. Use an EC2 instance role with Mumbai publish access. Verify sandbox recipients separately. Confirm domestic routing with AWS and register the exact message template before enabling. The message format is `BDA deadline notice. {phase}. Due {YYYY-MM-DD} IST. Check your register.` Missing settings do not fall back to Twilio. Use only one delivery path for each recipient.
 
 Run python notification_delivery.py --db PATH --contacts PATH for a dry run. An accepted SNS message ID records submission only. With CloudWatch success and failure logging and scoped logs:FilterLogEvents access, run python sns_sms.py --db PATH --account ACCOUNT_ID --hours 48 to reconcile carrier reports. Carrier success does not establish that the recipient read the SMS. Check ambiguous outcomes before retrying.
+
+### Delivery and evidence checks before operational use
+
+Run the following in the KAVACH container. The checks do not register destinations or send messages.
+
+    python -B pilot_checks.py --db /app/data/staging/pilot.sqlite3 --orders /app/data/staging/orders
+    python -B notification_delivery.py --db /app/data/staging/pilot.sqlite3 --contacts /app/deploy/contacts.json
+    python -B sms_probe.py
+
+The first command opens SQLite read-only. Retain its dated JSON alongside the release ID and the signed independent observations. Compare the source hashes and review chain counts with the previous export. Investigate missing receipts, disabled officer assignments and dates lacking starting-event evidence. The checks cannot certify legal correctness or operational acceptance.
+
+For SNS, pass the approved E.164 number in KAVACH_TEST_MOBILE to the operator process only. Register and verify it separately in the Mumbai sandbox. Keep verification codes out of logs. The probe checks sandbox membership and opt-out status. Only after explicit approval of international routing for a synthetic test, run the last command with --send-approved-ildo-test. This command bypasses the scheduled delivery pause for one fixed test message only. It never reads the case register. Preserve /app/data/staging/sms-probe.sqlite3 across runs. A previous attempt, including an uncertain send, blocks another attempt to that number. Match the returned MessageId to the SNS delivery status in CloudWatch and confirm handset receipt separately. Do not enable case notifications over that route.
+
+For SES use a sender on an organisation-controlled domain verified in Mumbai. Enable Easy DKIM, publish the issued CNAME records and check signing status. Verify DMARC alignment using a received message. If using custom MAIL FROM, configure the exact MX and SPF records issued by SES on the dedicated subdomain. Do not change the organisation's inbound mail exchanger. The SES adapter rejects gmail.com and googlemail.com From addresses. For separately approved Gmail testing use authenticated smtp.gmail.com with the same mailbox, TLS and an app credential held outside Git. A test through the Gmail web account does not validate the application SMTP connection.
+
+smtp_configured reports setting presence. smtp_blocker reports local configuration errors. Neither proves DNS authentication or inbox placement. Verify the destination folder, SPF, DKIM and DMARC before enabling assignments. SES SMTP acceptance IDs use the ses: prefix. A smtp: ID is a local message reference only.

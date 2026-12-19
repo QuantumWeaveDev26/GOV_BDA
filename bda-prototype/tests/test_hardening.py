@@ -178,7 +178,7 @@ class HardeningTests(unittest.TestCase):
             }
             mock_smtp = MagicMock()
             mock_smtp.__enter__.return_value = mock_smtp
-            with patch.dict(os.environ, smtp_env, clear=False), patch("notification_delivery.smtplib.SMTP", return_value=mock_smtp):
+            with patch.dict(os.environ, smtp_env, clear=False), patch("notification_delivery.ReceiptSMTP", return_value=mock_smtp):
                 pid = send_smtp_email("officer@bda.gov.in", "Test Subject", "Test Body", "dedup-123")
                 self.assertTrue(pid.startswith("smtp:"))
                 mock_smtp.starttls.assert_called_once()
