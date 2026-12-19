@@ -377,8 +377,10 @@
       fetch('/api/register'),
       fetch('/api/oversight'),
       fetch('/api/alerts'),
-      fetch('/api/public-orders').catch(() => null),
-      fetch('/api/reviews/pending').catch(() => null),
+      identity.mode === 'demo' ? fetch('/api/public-orders').catch(() => null) : Promise.resolve(null),
+      identity.mode === 'pilot' && account && account.role === 'reviewer'
+        ? fetch('/api/reviews/pending').catch(() => null)
+        : Promise.resolve(null),
     ]);
     const pendingPayload = pendRes && pendRes.ok ? await pendRes.json() : null;
     if (ovRes.ok && get('home-telemetry')) {
